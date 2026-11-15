@@ -62,8 +62,8 @@ describe.skipIf(!TEST_DATABASE_URL)('AuthService (postgres)', () => {
     const res = await auth.authenticate(init());
 
     expect(res.profile.user).toMatchObject({ telegramId: 42, firstName: 'Test', lastName: 'User' });
-    expect(res.profile.group).toEqual({ publicId, title: 'Friends' });
-    expect(res.profile.member).toEqual({ rating: 1000, xp: 0, balance: 0 });
+    expect(res.profile.group).toEqual({ publicId, title: 'Friends', memberCount: 1 });
+    expect(res.profile.member).toEqual({ rating: 1000, rank: 1, gamesPlayed: 0, wins: 0, draws: 0 });
     expect(res.expiresAt).toBe(NOW + 3600);
 
     const claims = verifySession(res.token, SECRET, NOW);
@@ -77,7 +77,7 @@ describe.skipIf(!TEST_DATABASE_URL)('AuthService (postgres)', () => {
 
   it('is idempotent and keeps progress on re-login, refreshing the user name', async () => {
     const first = await auth.authenticate(init());
-    await db.pool.query('UPDATE group_members SET rating = 1234, xp = 50, balance = 7');
+    await db.pool.query('UPDATE group_members SET rating = 1234, games_played = 5, wins = 3, draws = 1');
 
     const second = await auth.authenticate(
       init({ user: { id: 42, first_name: 'Renamed', username: 'new_name' } }),
@@ -85,8 +85,41 @@ describe.skipIf(!TEST_DATABASE_URL)('AuthService (postgres)', () => {
     expect(second.profile.user.id).toBe(first.profile.user.id);
     expect(second.profile.user.firstName).toBe('Renamed');
     expect(second.profile.user.lastName).toBeNull();
-    expect(second.profile.member).toEqual({ rating: 1234, xp: 50, balance: 7 });
+    expect(second.profile.member).toEqual({ rating: 1234, rank: 1, gamesPlayed: 5, wins: 3, draws: 1 });
     expect((await db.pool.query('SELECT 1 FROM users')).rowCount).toBe(1);
+  });
+
+  it('reports the place in the group and the member count, in leaderboard order', async () => {
+    for (const id of [1, 2, 3]) members.set(CHAT_ID, id, 'member');
+    const logins: Record<number, Awaited<ReturnType<AuthService['authenticate']>>> = {};
+    for (const id of [1, 2, 3]) {
+      logins[id] = await auth.authenticate(init({ user: { id, first_name: `U${id}` } }));
+    }
+    const uid = (id: number) => logins[id]!.profile.user.id;
+    await db.pool.query('UPDATE group_members SET rating = 1100, wins = 2 WHERE user_id = $1', [uid(2)]);
+    await db.pool.query('UPDATE group_members SET rating = 900 WHERE user_id = $1', [uid(1)]);
+
+    const gid = (await db.pool.query('SELECT id FROM groups')).rows[0].id as number;
+    const claimsOf = (id: number) => ({ uid: uid(id), gid, iat: NOW, exp: NOW + 10 });
+
+    const places = await Promise.all([1, 2, 3].map(async (id) => (await auth.profile(claimsOf(id))).member.rank));
+    expect(places).toEqual([3, 1, 2]);
+    const board = await auth.leaderboard(claimsOf(1));
+    expect(board.map((p) => p.userId)).toEqual([uid(2), uid(3), uid(1)]);
+    expect((await auth.profile(claimsOf(1))).group.memberCount).toBe(3);
+  });
+
+  it('does not count members who left when ranking', async () => {
+    members.set(CHAT_ID, 1, 'member');
+    const a = await auth.authenticate(init());
+    const b = await auth.authenticate(init({ user: { id: 1, first_name: 'Other' } }));
+    await db.pool.query('UPDATE group_members SET rating = 2000 WHERE user_id = $1', [b.profile.user.id]);
+    expect((await auth.authenticate(init())).profile.member.rank).toBe(2);
+    await db.pool.query('UPDATE group_members SET is_active = false WHERE user_id = $1', [b.profile.user.id]);
+    const after = await auth.authenticate(init());
+    expect(after.profile.member.rank).toBe(1);
+    expect(after.profile.group.memberCount).toBe(1);
+    expect(a.profile.user.id).toBe(after.profile.user.id);
   });
 
   it('keeps separate profiles for the same user in different groups', async () => {

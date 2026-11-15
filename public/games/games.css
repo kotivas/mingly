@@ -1,0 +1,156 @@
+/* Styles of the games shipped with the platform. Shared tokens come from ../app.css. */
+
+.turn {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.turn.mine {
+  color: var(--accent-text);
+}
+
+.timer {
+  min-height: 1.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.board {
+  margin: 12px 0;
+}
+
+.toast {
+  min-height: 1.4em;
+  text-align: center;
+  font-size: 14px;
+  color: var(--danger);
+}
+
+.result {
+  margin: 8px 0 4px;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.rating-change {
+  margin-bottom: 16px;
+  text-align: center;
+  color: var(--hint);
+}
+
+.tag {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+/* Tic-tac-toe */
+
+.ttt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+.ttt-cell {
+  width: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  font-size: 44px;
+  line-height: 1;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.ttt-cell:disabled {
+  opacity: 1;
+}
+
+.ttt-cell.win {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Blackjack */
+
+.bj-dealer,
+.bj-seat {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 2px solid transparent;
+}
+
+.bj-seat.active {
+  border-color: var(--accent);
+}
+
+.bj-seat.inactive {
+  opacity: 0.55;
+}
+
+.bj-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bj-title > strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bj-hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+
+.bj-card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 56px;
+  border-radius: 6px;
+  border: 1px solid #0003;
+  background: #fff;
+  color: #111;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.bj-card.red {
+  color: #c62828;
+}
+
+.bj-card.back {
+  background: repeating-linear-gradient(45deg, #2b5fa8, #2b5fa8 5px, #3c74c4 5px, #3c74c4 10px);
+}
+
+.bj-card.empty {
+  background: transparent;
+  border-style: dashed;
+}
+
+.bj-previous {
+  margin: 8px 0;
+}
+
+.bj-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}

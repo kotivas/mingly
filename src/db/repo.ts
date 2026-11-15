@@ -141,6 +141,39 @@ export async function deactivateMember(db: Db, groupId: number, userId: number):
   ]);
 }
 
+export interface Standing {
+  /** 1-based place in the group, ordered like the leaderboard. */
+  rank: number;
+  memberCount: number;
+  gamesPlayed: number;
+  wins: number;
+  draws: number;
+}
+
+/** Place of a member among the active members of the group, plus the match counters. */
+export async function loadStanding(db: Db, groupId: number, userId: number): Promise<Standing> {
+  const { rows } = await db.query(
+    `SELECT rank, member_count, games_played, wins, draws FROM (
+       SELECT user_id, games_played, wins, draws,
+              ROW_NUMBER() OVER (ORDER BY rating DESC, wins DESC, joined_at, user_id) AS rank,
+              COUNT(*) OVER () AS member_count
+         FROM group_members
+        WHERE group_id = $1 AND is_active
+     ) ranked
+     WHERE user_id = $2`,
+    [groupId, userId],
+  );
+  const r = rows[0];
+  if (!r) throw new Error('Member is not active in this group');
+  return {
+    rank: r.rank,
+    memberCount: r.member_count,
+    gamesPlayed: r.games_played,
+    wins: r.wins,
+    draws: r.draws,
+  };
+}
+
 export interface ProfileRows {
   user: UserRow;
   group: GroupRow;

@@ -14,6 +14,7 @@ export interface LeaderboardEntry {
   firstName: string;
   lastName: string | null;
   username: string | null;
+  photoUrl: string | null;
   rating: number;
   gamesPlayed: number;
   wins: number;
@@ -72,7 +73,7 @@ export async function applyMatchRating(db: Db, match: RatedMatch): Promise<Ratin
 /** Top players of a group by rating; ties are broken by more wins, then by earlier join. */
 export async function getLeaderboard(db: Db, groupId: number, limit = 20): Promise<LeaderboardEntry[]> {
   const { rows } = await db.query(
-    `SELECT u.id, u.first_name, u.last_name, u.username,
+    `SELECT u.id, u.first_name, u.last_name, u.username, u.photo_url,
             m.rating, m.games_played, m.wins, m.draws
        FROM group_members m
        JOIN users u ON u.id = m.user_id
@@ -86,6 +87,7 @@ export async function getLeaderboard(db: Db, groupId: number, limit = 20): Promi
     firstName: r.first_name,
     lastName: r.last_name,
     username: r.username,
+    photoUrl: r.photo_url,
     rating: r.rating,
     gamesPlayed: r.games_played,
     wins: r.wins,

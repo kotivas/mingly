@@ -6,10 +6,12 @@ import {
   deactivateMember,
   findGroupByPublicId,
   loadProfile,
+  loadStanding,
   upsertMember,
   upsertUser,
   type GroupRow,
   type MemberRow,
+  type Standing,
   type UserRow,
 } from '../db/repo.js';
 import type { ChatMemberLookup } from '../telegram/members.js';
@@ -53,8 +55,8 @@ export interface Profile {
     username: string | null;
     photoUrl: string | null;
   };
-  group: { publicId: string; title: string };
-  member: { rating: number; xp: number; balance: number };
+  group: { publicId: string; title: string; memberCount: number };
+  member: { rating: number; rank: number; gamesPlayed: number; wins: number; draws: number };
 }
 
 export interface SocketIdentity {
@@ -83,7 +85,7 @@ export interface AuthDeps {
 
 const PUBLIC_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
-function toProfile(user: UserRow, group: GroupRow, member: MemberRow): Profile {
+function toProfile(user: UserRow, group: GroupRow, member: MemberRow, standing: Standing): Profile {
   return {
     user: {
       id: user.id,
@@ -93,8 +95,14 @@ function toProfile(user: UserRow, group: GroupRow, member: MemberRow): Profile {
       username: user.username,
       photoUrl: user.photoUrl,
     },
-    group: { publicId: group.publicId, title: group.title },
-    member: { rating: member.rating, xp: member.xp, balance: member.balance },
+    group: { publicId: group.publicId, title: group.title, memberCount: standing.memberCount },
+    member: {
+      rating: member.rating,
+      rank: standing.rank,
+      gamesPlayed: standing.gamesPlayed,
+      wins: standing.wins,
+      draws: standing.draws,
+    },
   };
 }
 
@@ -149,7 +157,8 @@ export class AuthService {
 
     const exp = now + d.sessionTtlSec;
     const token = signSession({ uid: user.id, gid: group.id, iat: now, exp }, d.sessionSecret);
-    return { token, expiresAt: exp, profile: toProfile(user, group, member) };
+    const standing = await loadStanding(d.pool, group.id, user.id);
+    return { token, expiresAt: exp, profile: toProfile(user, group, member, standing) };
   }
 
   /** Validate a bearer token and return its claims. */
@@ -200,7 +209,8 @@ export class AuthService {
   async profile(claims: SessionClaims): Promise<Profile> {
     const rows = await loadProfile(this.deps.pool, claims.gid, claims.uid);
     if (!rows) throw new AuthError('invalid_session');
-    return toProfile(rows.user, rows.group, rows.member);
+    const standing = await loadStanding(this.deps.pool, claims.gid, claims.uid);
+    return toProfile(rows.user, rows.group, rows.member, standing);
   }
 
   /** Group leaderboard for a logged-in member. */

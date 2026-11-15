@@ -1,0 +1,433 @@
+/* Platform shell. Colors follow the Telegram theme when it provides them; the accent is ours. */
+
+:root {
+  color-scheme: light dark;
+
+  --ground: var(--tg-theme-secondary-bg-color, #f2f2f7);
+  --surface: var(--tg-theme-bg-color, #ffffff);
+  --ink: var(--tg-theme-text-color, #000000);
+  --hint: var(--tg-theme-hint-color, #6d6d72);
+  --line: var(--tg-theme-section-separator-color, rgba(60, 60, 67, 0.16));
+  --danger: var(--tg-theme-destructive-text-color, #d70015);
+
+  --accent: #e11d48;
+  --on-accent: #ffffff;
+  --accent-text: #c4143c;
+  --accent-tint: rgba(225, 29, 72, 0.1);
+  --ready: #1d7f3c;
+
+  /* Tonal avatar colors, driven by a per-user hue. */
+  --av-bg: 62% 90%;
+  --av-ink: 50% 28%;
+
+  --radius: 12px;
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-scheme='light']) {
+    --ground: var(--tg-theme-secondary-bg-color, #000000);
+    --surface: var(--tg-theme-bg-color, #1c1c1e);
+    --ink: var(--tg-theme-text-color, #ffffff);
+    --hint: var(--tg-theme-hint-color, #98989f);
+    --line: var(--tg-theme-section-separator-color, rgba(84, 84, 88, 0.55));
+    --accent-text: #fb7185;
+    --accent-tint: rgba(251, 113, 133, 0.16);
+    --ready: #30d158;
+    --av-bg: 38% 26%;
+    --av-ink: 70% 82%;
+  }
+}
+
+:root[data-scheme='dark'] {
+  --ground: var(--tg-theme-secondary-bg-color, #000000);
+  --surface: var(--tg-theme-bg-color, #1c1c1e);
+  --ink: var(--tg-theme-text-color, #ffffff);
+  --hint: var(--tg-theme-hint-color, #98989f);
+  --line: var(--tg-theme-section-separator-color, rgba(84, 84, 88, 0.55));
+  --accent-text: #fb7185;
+  --accent-tint: rgba(251, 113, 133, 0.16);
+  --ready: #30d158;
+  --av-bg: 38% 26%;
+  --av-ink: 70% 82%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 17px/1.3 var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+.screen {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 20px 16px calc(104px + env(safe-area-inset-bottom));
+}
+
+.muted {
+  color: var(--hint);
+}
+
+.small {
+  font-size: 13px;
+}
+
+.center {
+  text-align: center;
+}
+
+/* Header ------------------------------------------------------------- */
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.head h1 {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.head p {
+  font-size: 15px;
+}
+
+/* Avatars ------------------------------------------------------------ */
+
+.av {
+  --size: 40px;
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  overflow: hidden;
+  background: hsl(var(--h, 210) var(--av-bg));
+  color: hsl(var(--h, 210) var(--av-ink));
+  font-size: calc(var(--size) * 0.42);
+  font-weight: 600;
+  user-select: none;
+}
+
+.av img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.av.sm {
+  --size: 32px;
+}
+
+.av.lg {
+  --size: 60px;
+}
+
+.av.tile {
+  --size: 52px;
+  border-radius: 24%;
+}
+
+/* Grouped lists ------------------------------------------------------ */
+
+.sect {
+  margin: 28px 0 8px 16px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--hint);
+}
+
+.group,
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.list > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+}
+
+/* Hairline between rows, inset to the text like iOS. */
+.list > li + li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 68px;
+  border-top: 0.5px solid var(--line);
+}
+
+.list.leaders > li + li::before {
+  left: 96px;
+}
+
+.list > li.offline {
+  opacity: 0.55;
+}
+
+.list > li.me {
+  background: var(--accent-tint);
+}
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-title {
+  overflow-wrap: anywhere;
+}
+
+.row-title .muted {
+  margin-left: 4px;
+  font-size: 15px;
+}
+
+.row-sub {
+  font-size: 13px;
+  color: var(--hint);
+}
+
+.row-end {
+  flex: none;
+  font-size: 15px;
+  color: var(--hint);
+}
+
+.row-end.ready {
+  color: var(--ready);
+  font-weight: 600;
+}
+
+.row-end.score {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rank {
+  flex: none;
+  width: 24px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--hint);
+  font-variant-numeric: tabular-nums;
+}
+
+li.me .rank {
+  color: var(--accent-text);
+}
+
+.foot {
+  margin: 8px 16px 0;
+  font-size: 13px;
+  color: var(--hint);
+}
+
+/* Profile block ------------------------------------------------------ */
+
+.profile {
+  padding: 16px;
+}
+
+.profile-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.profile-name {
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.profile-stats {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 0.5px solid var(--line);
+}
+
+.figure {
+  display: block;
+  font-size: 52px;
+  line-height: 52px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-stats .muted {
+  font-size: 13px;
+}
+
+.standing {
+  text-align: right;
+}
+
+.standing strong {
+  display: block;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.standing span {
+  font-size: 13px;
+  color: var(--hint);
+}
+
+/* Buttons ------------------------------------------------------------ */
+
+button {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+  opacity: 0.88;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+button.tint {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+button.secondary {
+  margin-top: 16px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+button.secondary.danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  background: var(--ground);
+  border-top: 0.5px solid var(--line);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .bar {
+    background: color-mix(in srgb, var(--ground) 80%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+}
+
+.bar button {
+  max-width: 528px;
+  margin: 0 auto;
+}
+
+/* Messages ----------------------------------------------------------- */
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 96px 32px 0;
+  text-align: center;
+}
+
+.state h1 {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+}
+
+.state p {
+  color: var(--hint);
+}
+
+.state button {
+  width: auto;
+  margin-top: 16px;
+}
+
+.skeleton {
+  height: 160px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  opacity: 0.6;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
