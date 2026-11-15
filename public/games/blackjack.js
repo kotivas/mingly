@@ -17,7 +17,6 @@ const SUITS = ['♠', '♥', '♦', '♣'];
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 
 const STATUS_KEY = {
-  stood: 'bj.stood',
   bust: 'bj.bust',
   blackjack: 'bj.blackjack',
   out: 'bj.out',
@@ -25,6 +24,10 @@ const STATUS_KEY = {
 };
 
 const RESULT_KEY = { win: 'bj.win', lose: 'bj.lose', push: 'bj.push', blackjack: 'bj.resultBlackjack' };
+
+/** app.js waits this long after the match ends before it shows the win screen, so the last
+ *  dealer reveal and the pause after it are seen first. */
+export const resultDelayMs = 4000;
 
 /** How long the settled table stays on screen after the dealer's cards are shown. */
 const REVEAL_PAUSE_MS = 3000;
@@ -99,7 +102,8 @@ function overlap(n) {
   if (n <= 2) return '0.2';
   if (n === 3) return '0.4';
   if (n === 4) return '0.5';
-  return '0.6';
+  if (n === 5) return '0.65';
+  return '0.72';
 }
 
 function handNode(cards, owner, anim) {
@@ -136,9 +140,9 @@ function totalNode(value, key, className, anim) {
 // --- Blocks -----------------------------------------------------------------
 
 // Round result (shown while the settled table is on screen) wins over the live status.
-function statusText(seat, view) {
+// No text for "your turn" or "stand": the blinking avatar already says who acts.
+function statusText(seat) {
   if (seat.result) return `${t(RESULT_KEY[seat.result])} ${signed(seat.delta)}`;
-  if (view.turn === seat.id) return t('bj.turn');
   return STATUS_KEY[seat.status] ? t(STATUS_KEY[seat.status]) : '';
 }
 
@@ -159,19 +163,18 @@ function playerBlock(seat, view, ctx) {
   const block = el('div', '', seatClasses('bj-player', seat, view));
   const money = el('div', '', 'bj-money');
   money.append(el('span', String(seat.chips), 'bj-chips'), betBadge(seat, view));
-  block.append(makeAvatar(ctx, seat.id, label), el('div', label, 'bj-name'), money, el('div', statusText(seat, view), 'bj-status'));
+  block.append(makeAvatar(ctx, seat.id, label), el('div', label, 'bj-name'), money, el('div', statusText(seat), 'bj-status'));
   return block;
 }
 
+// The dealer is just cards and a total, like the reference; no label, no panel.
 function dealerBlock(view, anim) {
   const block = el('div', '', 'bj-dealer');
-  block.append(el('div', t('bj.dealer'), 'bj-label'));
-  const row = el('div', '', 'bj-dealer-row');
-  row.append(
+  block.setAttribute('aria-label', t('bj.dealer'));
+  block.append(
     handNode(view.dealer, 'dealer', anim),
     totalNode(view.dealerTotal === null ? 0 : view.dealerTotal, 'dealer', 'bj-total', anim),
   );
-  block.append(row);
   return block;
 }
 
@@ -181,7 +184,7 @@ function meBlock(seat, view, ctx, anim) {
   const block = el('div', '', 'bj-me');
 
   const tile = el('div', '', seatClasses('bj-tile', seat, view));
-  tile.append(el('div', statusText(seat, view), 'bj-tile-label'));
+  tile.append(el('div', statusText(seat), 'bj-tile-label'));
   if (seat.total !== null) {
     const level = seat.total > 21 ? ' bust' : seat.total === 21 ? ' top' : '';
     tile.append(totalNode(seat.total, 'me', `bj-mytotal${level}`, anim));

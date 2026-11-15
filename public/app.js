@@ -53,6 +53,9 @@ let reconnectTimer = null;
 let relogins = 0;
 let ratingShown = null;
 let ratingAnimation = 0;
+let endTimer = 0;
+let endNode = null; // the full-screen result message while it is on screen
+let endMatchId = null; // match whose result message was already scheduled or shown
 
 const ui = {}; // shell elements
 const g = {}; // elements of the open group's room
@@ -492,15 +495,13 @@ function buildGroupView() {
   g.timer = el('div', '', 'timer muted');
   g.board = el('div', undefined, 'board');
   g.toast = el('div', '', 'toast');
-  g.result = el('div', '', 'result');
-  g.ratingChange = el('div', '', 'rating-change');
   g.resign = el('button', t('game.resign'), 'secondary');
   g.resign.addEventListener('click', onResignClick);
   g.back = el('button', t('game.back'));
   g.back.addEventListener('click', onBackClick);
   g.game = el('div', undefined, 'screen');
   g.game.hidden = true;
-  g.game.append(g.turn, g.timer, g.board, g.toast, g.result, g.ratingChange, g.resign, g.back);
+  g.game.append(g.turn, g.timer, g.board, g.toast, g.resign, g.back);
 
   ui.views.group.replaceChildren(g.lobby, g.game);
 }
@@ -648,6 +649,7 @@ function render() {
   const wasInGame = !g.game.hidden;
   g.lobby.hidden = inGame;
   g.game.hidden = !inGame;
+  if (!inGame) hideEnd();
   updateBar();
   if (inGame) {
     if (!wasInGame) enter(g.game, { from: 'scale' });
@@ -793,6 +795,8 @@ function onMatch(next) {
   if (isNew) {
     confirmResign = false;
     wasMyTurn = false;
+    hideEnd();
+    endMatchId = null;
     if (next.status === 'active' && next.seat !== null) haptic.press();
   }
   const justFinished = next.status === 'finished' && match?.status !== 'finished';
@@ -801,7 +805,6 @@ function onMatch(next) {
     applyRatingChange(next);
     refreshProfile();
     loadLeaderboard();
-    if (next.seat !== null) finishHaptic(next);
   }
   clockSkew = next.serverTime - Date.now();
   showToast('');
@@ -843,11 +846,77 @@ function resultText() {
   return first ? t('result.winner', { name: nameOf(first.userId) }) : t('result.over');
 }
 
-function ratingText() {
+// --- End screen --------------------------------------------------------------
+// When a match is over, everybody gets the frozen table under a dimmed full-screen message:
+// win, loss, draw (or the winner's name for a spectator), with the new rating and its change
+// for players. A game can delay it with `export const resultDelayMs` (the time its own ending takes).
+
+function endKind() {
+  if (match.status === 'aborted') return 'over';
+  const places = match.outcome?.placements ?? [];
+  if (places.length > 0 && places.every((p) => p.place === places[0].place)) return 'draw';
+  const mine = places.find((p) => p.userId === me);
+  if (!mine) return 'over';
+  return mine.place === 1 ? 'win' : 'lose';
+}
+
+function syncEnd() {
+  if (match.status === 'active' || endMatchId === match.id) return;
+  endMatchId = match.id;
+  endTimer = setTimeout(showEnd, GAMES[match.gameId]?.resultDelayMs ?? 600);
+}
+
+function hideEnd() {
+  clearTimeout(endTimer);
+  endNode?.remove();
+  endNode = null;
+}
+
+function countUp(node, from, to, ms = 900) {
+  node.textContent = String(from);
+  if (reduceMotion() || from === to) return;
+  const start = performance.now();
+  const frame = (now) => {
+    const k = Math.min(1, (now - start) / ms);
+    node.textContent = String(Math.round(from + (to - from) * (1 - (1 - k) ** 3)));
+    if (k < 1 && node.isConnected) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+function showEnd() {
+  if (!match || match.status === 'active' || g.game.hidden) return;
+  hideEnd();
+  if (match.seat !== null) finishHaptic(match);
+
+  const overlay = el('div', undefined, `end ${endKind()}`);
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  const card = el('div', undefined, 'end-card');
+  card.append(el('div', resultText(), 'end-title'));
+
   const mine = match.outcome?.ratings?.find((r) => r.userId === me);
-  if (!mine) return '';
-  const delta = mine.after - mine.before;
-  return t('result.rating', { rating: mine.after, delta: `${delta > 0 ? '+' : ''}${delta}` });
+  if (mine) {
+    const delta = mine.after - mine.before;
+    const figure = el('span', String(mine.after), 'end-figure');
+    const change = el('span', `${delta > 0 ? '+' : ''}${delta}`, delta < 0 ? 'end-delta down' : delta === 0 ? 'end-delta zero' : 'end-delta');
+    const row = el('div', undefined, 'end-rating');
+    row.append(figure, change);
+    card.append(row);
+    countUp(figure, mine.before, mine.after);
+  }
+
+  const back = el('button', t('game.back'));
+  back.addEventListener('click', onBackClick);
+  card.append(back);
+  overlay.append(card);
+  // A tap outside the card closes the message and leaves the final table with its Back button.
+  overlay.addEventListener('click', (ev) => {
+    if (ev.target === overlay) hideEnd();
+  });
+
+  endNode = overlay;
+  document.body.append(overlay);
 }
 
 function renderGame() {
@@ -887,14 +956,11 @@ function renderGame() {
     g.board.replaceChildren(el('p', t('game.unsupported'), 'muted'));
   }
 
-  const wasOver = g.result.textContent !== '';
-  g.result.textContent = active ? '' : resultText();
-  g.ratingChange.textContent = active ? '' : ratingText();
-  if (!active && !wasOver) enter(g.result, { from: 'scale' });
   g.back.hidden = active;
   g.resign.hidden = !(active && isPlayer);
   g.resign.textContent = confirmResign ? t('game.resignConfirm') : t('game.resign');
   g.resign.classList.toggle('danger', confirmResign);
+  syncEnd();
 }
 
 function onResignClick() {

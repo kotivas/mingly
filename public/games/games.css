@@ -1,64 +1,85 @@
-/* Blackjack table. Only mingy tokens from app.css; works in both light and dark theme.
-   Compact on purpose: the whole table has to fit a phone screen. Replaces the old .bj-* rules. */
+/* Styles of the games shipped with the platform. Shared tokens come from ../app.css. */
 
-.bj-table {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.turn {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
 }
 
-/* Cards ----------------------------------------------------------------- */
+.turn.mine {
+  color: var(--accent-text);
+}
 
-.bj-card {
-  --cw: 46px;
-  position: relative;
-  flex: none;
-  display: inline-flex;
-  flex-direction: column;
-  justify-content: space-between;
-  width: var(--cw);
-  aspect-ratio: 5 / 7;
-  padding: calc(var(--cw) * 0.1) calc(var(--cw) * 0.12);
-  border-radius: calc(var(--cw) * 0.17);
-  background: #fafafa;
-  color: #111114;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
-  font-size: calc(var(--cw) * 0.42);
-  font-weight: 500;
+.timer {
+  min-height: 1.4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.board {
+  margin: 12px 0;
+}
+
+.toast {
+  min-height: 1.4em;
+  text-align: center;
+  font-size: 14px;
+  color: var(--danger);
+}
+
+.result {
+  margin: 8px 0 4px;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.rating-change {
+  margin-bottom: 16px;
+  text-align: center;
+  color: var(--hint);
+}
+
+.tag {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+/* Tic-tac-toe */
+
+.ttt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+.ttt-cell {
+  width: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  font-size: 44px;
   line-height: 1;
-  user-select: none;
+  background: var(--surface);
+  color: var(--ink);
 }
 
-.bj-card .suit {
-  font-size: calc(var(--cw) * 0.38);
+.ttt-cell:disabled {
+  opacity: 1;
 }
 
-.bj-card.red {
-  color: var(--accent);
+.ttt-cell.win {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
-.bj-card.back {
-  background:
-    repeating-linear-gradient(135deg, #1c1c1e 0 3px, transparent 3px 8px),
-    #fafafa;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), inset 0 0 0 3px #fafafa;
-}
-
-.bj-card.empty {
-  background: var(--fill);
-  box-shadow: none;
-}
-
-.bj-hand {
-  display: flex;
-  align-items: flex-end;
-}
-
-.bj-hand .bj-card + .bj-card {
-  margin-left: calc(var(--cw) * var(--overlap, 0.2) * -1);
-}
-
-/* Other players: no cards, just who they are and where they stand. ---------- */
+/* Blackjack */
 
 /* Blackjack table. Only mingy tokens from app.css; works in both light and dark theme.
    The table fills the screen: players on top, dealer in the middle, my hand at the bottom.
@@ -68,8 +89,8 @@
   /* Height taken by everything around the board (turn line, timer, resign button, paddings).
      Tune this one number if the table ends up too tall or too short. */
   --bj-chrome: 230px;
-  --dealer-cw: clamp(38px, min(14vw, 8dvh), 64px);
-  --mine-cw: clamp(52px, min(21vw, 11dvh), 92px);
+  --dealer-cw: clamp(48px, min(18vw, 10dvh), 80px);
+  --mine-cw: clamp(56px, min(22vw, 12dvh), 96px);
 
   display: flex;
   flex-direction: column;
@@ -219,33 +240,24 @@
   color: var(--hint);
 }
 
-/* Dealer: sits in the middle of the free space. -------------------------------- */
+/* Dealer: bare cards in the middle of the free space, total at the right below them. */
 
 .bj-dealer {
-  margin-block: auto;
-  padding: 14px 16px 16px;
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.bj-label {
-  margin-bottom: 10px;
-  font-size: 13px;
-  line-height: 16px;
-  font-weight: 600;
-  color: var(--hint);
-}
-
-.bj-dealer-row {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-block: auto;
+}
+
+.bj-dealer .bj-hand {
+  justify-content: center;
 }
 
 .bj-total {
-  font-size: 40px;
-  line-height: 40px;
+  align-self: flex-end;
+  font-size: 36px;
+  line-height: 38px;
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -280,6 +292,11 @@
 
 .bj-me > .bj-hand .bj-card {
   --cw: var(--mine-cw);
+  font-size: calc(var(--cw) * 0.54);
+}
+
+.bj-me > .bj-hand .bj-card .suit {
+  font-size: calc(var(--cw) * 0.44);
 }
 
 .bj-tile {
@@ -341,12 +358,8 @@
     --size: 38px;
   }
 
-  .bj-dealer {
-    padding: 10px 14px 12px;
-  }
-
   .bj-total {
-    font-size: 32px;
+    font-size: 30px;
     line-height: 32px;
   }
 
