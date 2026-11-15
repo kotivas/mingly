@@ -40,4 +40,4 @@ jobs:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
-          script: /opt/mingly/deploy/deploy.sh
+          script: bash /opt/mingly/deploy/deploy.sh
