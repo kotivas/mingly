@@ -1,10 +1,15 @@
 // Blackjack table. Game modules export `render(host, ctx)`.
 // ctx: { view, canAct, send(action), name(id) }
 //
-// Layout (top to bottom): other players, dealer, last round, actions, my hand + my tile.
+// Layout (top to bottom): other players (no cards), dealer, actions, my hand + my tile.
+// Only the viewer's own cards are shown; the dealer's cards are public.
 //
-// The host is rebuilt on every render, so animations are driven by a diff: each card slot
-// and total is remembered per host, and only what is new or changed gets an animation class.
+// The server deals the next round in the same step that settles the previous one, so the
+// client holds the settled table (taken from `view.previous`) for a few seconds before it
+// shows the new round. While held, newer views are kept and painted afterwards.
+//
+// The host is rebuilt on every paint, so animations are driven by a diff: each card slot and
+// total is remembered per host, and only what is new or changed gets an animation class.
 
 import { t } from '../i18n.js';
 
@@ -21,11 +26,16 @@ const STATUS_KEY = {
 
 const RESULT_KEY = { win: 'bj.win', lose: 'bj.lose', push: 'bj.push', blackjack: 'bj.resultBlackjack' };
 
+/** How long the settled table stays on screen after the dealer's cards are shown. */
+const REVEAL_PAUSE_MS = 3000;
 const STAGGER_MS = 80;
 const MAX_DELAY_MS = 640;
+const CARD_ANIM_MS = 400;
 
-/** host -> Map(slot -> value) from the previous render. */
+/** host -> Map(slot -> value) from the previous paint. */
 const memory = new WeakMap();
+/** host -> { round, timer, latest } */
+const tables = new WeakMap();
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -59,7 +69,7 @@ function createAnim(host, view) {
   return {
     prev: prev ?? new Map(),
     next: new Map(),
-    // First render animates only the opening deal, so a reconnect does not replay the table.
+    // The very first paint animates only the opening deal, so a reconnect does not replay the table.
     animate: prev !== undefined || view.previous === null,
     round: view.round,
     count: 0,
@@ -70,35 +80,37 @@ function nextDelay(anim) {
   return Math.min(anim.count++ * STAGGER_MS, MAX_DELAY_MS);
 }
 
-function applyFx(node, fx) {
-  if (!fx) return;
-  node.classList.add(fx.kind);
-  node.style.setProperty('--d', `${fx.delay}ms`);
-}
-
-// A hidden card is null. `size` is '' or 'sm'. `fx` is { kind: 'deal' | 'flip', delay } or null.
-function cardNode(card, size, fx) {
-  const sizeClass = size ? ` ${size}` : '';
+// A hidden card is null. `fx` is { kind: 'deal' | 'flip', delay } or null.
+function cardNode(card, fx) {
+  let node;
   if (card === null) {
-    const back = el('span', '', `bj-card back${sizeClass}`);
-    applyFx(back, fx);
-    return back;
+    node = el('span', '', 'bj-card back');
+  } else {
+    const suit = Math.floor(card / 13) % 4;
+    const rank = RANKS[card % 13];
+    node = el('span', '', suit === 1 || suit === 2 ? 'bj-card red' : 'bj-card');
+    node.append(el('span', rank, 'rank'), el('span', SUITS[suit], 'suit'));
+    node.setAttribute('aria-label', `${rank} ${SUITS[suit]}`);
   }
-  const suit = Math.floor(card / 13) % 4;
-  const rank = RANKS[card % 13];
-  const node = el('span', '', `bj-card${suit === 1 || suit === 2 ? ' red' : ''}${sizeClass}`);
-  node.append(el('span', rank, 'rank'), el('span', SUITS[suit], 'suit'));
-  node.setAttribute('aria-label', `${rank} ${SUITS[suit]}`);
-  applyFx(node, fx);
+  if (fx) {
+    node.classList.add(fx.kind);
+    node.style.setProperty('--d', `${fx.delay}ms`);
+  }
   return node;
 }
 
 // Cards overlap more the more of them there are, so a long hand still fits.
-function handNode(cards, size, owner, anim) {
-  const row = el('div', '', size ? `bj-hand ${size}` : 'bj-hand');
-  const n = cards.length;
-  row.style.setProperty('--overlap', n <= 2 ? '0.2' : n === 3 ? '0.4' : '0.55');
-  if (n === 0) row.append(el('span', '', `bj-card empty${size ? ` ${size}` : ''}`));
+function overlap(n) {
+  if (n <= 2) return '0.2';
+  if (n === 3) return '0.4';
+  if (n === 4) return '0.5';
+  return '0.6';
+}
+
+function handNode(cards, owner, anim) {
+  const row = el('div', '', 'bj-hand');
+  row.style.setProperty('--overlap', overlap(cards.length));
+  if (cards.length === 0) row.append(el('span', '', 'bj-card empty'));
 
   cards.forEach((card, i) => {
     const slot = `${anim.round}|${owner}|${i}`;
@@ -111,35 +123,32 @@ function handNode(cards, size, owner, anim) {
       if (before === undefined) fx = { kind: 'deal', delay: nextDelay(anim) };
       else if (before === 'x' && value !== 'x') fx = { kind: 'flip', delay: nextDelay(anim) };
     }
-    row.append(cardNode(card, size, fx));
+    row.append(cardNode(card, fx));
   });
   return row;
 }
 
-// A total that pops when its value changes.
-function totalNode(value, className, key, anim) {
+// The dealer's total pops when its value changes.
+function totalNode(value, anim) {
   const text = String(value);
-  const slot = `t|${key}`;
-  const node = el('span', text, className);
-  if (anim.animate && anim.prev.has(slot) && anim.prev.get(slot) !== text) node.classList.add('pop');
-  anim.next.set(slot, text);
+  const node = el('span', text, 'bj-total');
+  if (anim.animate && anim.prev.has('t|dealer') && anim.prev.get('t|dealer') !== text) node.classList.add('pop');
+  anim.next.set('t|dealer', text);
   return node;
 }
 
 // --- Blocks -----------------------------------------------------------------
 
+// Round result (shown while the settled table is on screen) wins over the live status.
 function statusText(seat, view) {
+  if (seat.result) return `${t(RESULT_KEY[seat.result])} ${signed(seat.delta)}`;
   if (view.turn === seat.id) return t('bj.turn');
   return STATUS_KEY[seat.status] ? t(STATUS_KEY[seat.status]) : '';
 }
 
 // Once the match is over the stake is already settled into the chips.
-function hasBet(seat, view) {
-  return view.phase === 'playing' && seat.bet > 0;
-}
-
 function betBadge(seat, view) {
-  return el('span', hasBet(seat, view) ? String(seat.bet) : '', 'bj-bet');
+  return el('span', view.phase === 'playing' && seat.bet > 0 ? String(seat.bet) : '', 'bj-bet');
 }
 
 function seatClasses(base, seat, view) {
@@ -149,21 +158,12 @@ function seatClasses(base, seat, view) {
   return classes.join(' ');
 }
 
-function playerBlock(seat, view, name, anim) {
+function playerBlock(seat, view, name) {
   const label = name(seat.id);
   const block = el('div', '', seatClasses('bj-player', seat, view));
-  const mini = el('div', '', 'bj-mini');
-  mini.append(handNode(seat.hand, 'sm', seat.id, anim));
-  if (seat.total !== null) mini.append(totalNode(seat.total, 'tag', seat.id, anim));
-
-  block.append(
-    avatar(seat.id, label),
-    el('div', label, 'bj-name'),
-    el('div', String(seat.chips), 'bj-chips'),
-    betBadge(seat, view),
-    mini,
-    el('div', statusText(seat, view), 'bj-status'),
-  );
+  const money = el('div', '', 'bj-money');
+  money.append(el('span', String(seat.chips), 'bj-chips'), betBadge(seat, view));
+  block.append(avatar(seat.id, label, 'sm'), el('div', label, 'bj-name'), money, el('div', statusText(seat, view), 'bj-status'));
   return block;
 }
 
@@ -171,10 +171,7 @@ function dealerBlock(view, anim) {
   const block = el('div', '', 'bj-dealer');
   block.append(el('div', t('bj.dealer'), 'bj-label'));
   const row = el('div', '', 'bj-dealer-row');
-  row.append(
-    handNode(view.dealer, '', 'dealer', anim),
-    totalNode(view.dealerTotal === null ? 0 : view.dealerTotal, 'bj-total', 'dealer', anim),
-  );
+  row.append(handNode(view.dealer, 'dealer', anim), totalNode(view.dealerTotal === null ? 0 : view.dealerTotal, anim));
   block.append(row);
   return block;
 }
@@ -185,24 +182,13 @@ function meBlock(seat, view, name, anim) {
 
   const tile = el('div', '', seatClasses('bj-tile', seat, view));
   const info = [seat.total !== null ? String(seat.total) : '', statusText(seat, view)].filter(Boolean).join(' · ');
-  tile.append(
-    el('div', info, 'bj-tile-label'),
-    avatar(seat.id, label, 'lg'),
-    el('div', String(seat.chips), 'bj-tile-chips'),
-    betBadge(seat, view),
-  );
+  const money = el('div', '', 'bj-money');
+  money.append(el('span', String(seat.chips), 'bj-tile-chips'), betBadge(seat, view));
+  tile.append(el('div', info, 'bj-tile-label'), avatar(seat.id, label, 'sm'), money);
   tile.setAttribute('aria-label', `${label} (${t('group.you')})`);
 
-  block.append(handNode(seat.hand, '', seat.id, anim), tile);
+  block.append(handNode(seat.hand, seat.id, anim), tile);
   return block;
-}
-
-function previousLine(view, name) {
-  if (!view.previous || view.previous.seats.length === 0) return null;
-  const parts = view.previous.seats
-    .map((s) => `${name(s.id)} ${signed(s.delta)} (${t(RESULT_KEY[s.result])})`)
-    .join(', ');
-  return el('div', t(view.phase === 'finished' ? 'bj.last' : 'bj.previous', { parts }), 'muted small bj-previous');
 }
 
 function actionsBlock(me, canAct, send) {
@@ -223,9 +209,31 @@ function actionsBlock(me, canAct, send) {
   return actions;
 }
 
+// --- Settled table ------------------------------------------------------------
+
+// The table as it stood when the last round was settled: dealer's full hand, every seat's
+// final hand and its result. Chips in `view` are already paid out.
+function settled(view, round) {
+  const prev = view.previous;
+  const byId = new Map(prev.seats.map((s) => [s.id, s]));
+  return {
+    ...view,
+    round,
+    turn: null,
+    dealer: prev.dealer,
+    dealerTotal: prev.dealerTotal,
+    seats: view.seats.map((s) => {
+      const p = byId.get(s.id);
+      return p
+        ? { ...s, bet: 0, hand: p.hand, total: p.total, result: p.result, delta: p.delta }
+        : { ...s, bet: 0, hand: [], total: null };
+    }),
+  };
+}
+
 // --- Entry ------------------------------------------------------------------
 
-export function render(host, { view, canAct, send, name }) {
+function paint(host, { view, canAct, send, name }) {
   const me = view.you === null ? undefined : view.seats.find((s) => s.id === view.you);
   const others = view.seats.filter((s) => s !== me);
   const anim = createAnim(host, view);
@@ -234,18 +242,57 @@ export function render(host, { view, canAct, send, name }) {
   nodes.push(el('div', t('bj.round', { n: view.round, total: view.totalRounds }), 'muted small center'));
 
   const players = el('div', '', 'bj-players');
-  for (const seat of others) players.append(playerBlock(seat, view, name, anim));
+  for (const seat of others) players.append(playerBlock(seat, view, name));
   nodes.push(players);
 
   nodes.push(dealerBlock(view, anim));
-
-  const prev = previousLine(view, name);
-  if (prev) nodes.push(prev);
-
   if (view.phase === 'playing' && me !== undefined) nodes.push(actionsBlock(me, canAct, send));
   if (me !== undefined) nodes.push(meBlock(me, view, name, anim));
 
   memory.set(host, anim.next);
   host.classList.add('bj-table');
   host.replaceChildren(...nodes);
+
+  // Time the dealer's cards need to finish flipping and dealing.
+  return anim.animate && anim.count > 0 ? Math.min(anim.count * STAGGER_MS, MAX_DELAY_MS) + CARD_ANIM_MS : 0;
+}
+
+export function render(host, ctx) {
+  const { view } = ctx;
+  let table = tables.get(host);
+
+  // The round number went back: a new match is using this host.
+  if (table && view.round < table.round) {
+    clearTimeout(table.timer);
+    memory.delete(host);
+    table = undefined;
+  }
+  if (!table) {
+    table = { round: view.round, timer: 0, latest: null };
+    tables.set(host, table);
+  }
+
+  // Frozen on the settled table: remember the newest view, it is painted when the pause ends.
+  if (table.latest) {
+    table.latest = ctx;
+    return;
+  }
+
+  const advanced = view.phase === 'playing' && view.previous !== null && view.round > table.round;
+  if (advanced) {
+    // `view` is already the next round; show the one that just ended first.
+    const animMs = paint(host, { ...ctx, view: settled(view, view.round - 1), canAct: false });
+    table.latest = ctx;
+    table.timer = setTimeout(() => {
+      const latest = table.latest;
+      table.latest = null;
+      table.round = latest.view.round;
+      paint(host, latest);
+    }, animMs + REVEAL_PAUSE_MS);
+    return;
+  }
+
+  table.round = view.round;
+  // The last round: the match is over, the dealer's hand is final.
+  paint(host, view.phase === 'finished' && view.previous !== null ? { ...ctx, view: settled(view, view.round) } : ctx);
 }

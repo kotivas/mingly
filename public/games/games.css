@@ -1,98 +1,16 @@
-/* Styles of the games shipped with the platform. Shared tokens come from ../app.css. */
-
-.turn {
-  margin-top: 4px;
-  font-size: 20px;
-  font-weight: 600;
-  text-align: center;
-}
-
-.turn.mine {
-  color: var(--accent-text);
-}
-
-.timer {
-  min-height: 1.4em;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.board {
-  margin: 12px 0;
-}
-
-.toast {
-  min-height: 1.4em;
-  text-align: center;
-  font-size: 14px;
-  color: var(--danger);
-}
-
-.result {
-  margin: 8px 0 4px;
-  text-align: center;
-  font-size: 24px;
-  font-weight: 700;
-}
-
-.rating-change {
-  margin-bottom: 16px;
-  text-align: center;
-  color: var(--hint);
-}
-
-.tag {
-  font-size: 13px;
-  font-weight: 600;
-  padding: 1px 8px;
-  border-radius: 10px;
-  background: var(--accent-tint);
-  color: var(--accent-text);
-}
-
-/* Tic-tac-toe */
-
-.ttt-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  max-width: 360px;
-  margin: 0 auto;
-}
-
-.ttt-cell {
-  width: auto;
-  aspect-ratio: 1;
-  padding: 0;
-  font-size: 44px;
-  line-height: 1;
-  background: var(--surface);
-  color: var(--ink);
-}
-
-.ttt-cell:disabled {
-  opacity: 1;
-}
-
-.ttt-cell.win {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-/* Blackjack */
 /* Blackjack table. Only mingy tokens from app.css; works in both light and dark theme.
-   Replaces the old .bj-* rules. */
+   Compact on purpose: the whole table has to fit a phone screen. Replaces the old .bj-* rules. */
 
 .bj-table {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
 }
 
 /* Cards ----------------------------------------------------------------- */
 
 .bj-card {
-  --cw: 64px;
+  --cw: 46px;
   position: relative;
   flex: none;
   display: inline-flex;
@@ -119,11 +37,6 @@
   color: var(--accent);
 }
 
-.bj-card.sm {
-  --cw: 30px;
-  padding: 4px 5px;
-}
-
 .bj-card.back {
   background:
     repeating-linear-gradient(135deg, #1c1c1e 0 3px, transparent 3px 8px),
@@ -145,87 +58,12 @@
   margin-left: calc(var(--cw) * var(--overlap, 0.2) * -1);
 }
 
-.bj-hand.sm .bj-card {
-  --cw: 30px;
-}
-
-/* Other players ------------------------------------------------------------ */
-
-/* Blackjack table. Only mingy tokens from app.css; works in both light and dark theme.
-   Replaces the old .bj-* rules. */
-
-.bj-table {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-/* Cards ----------------------------------------------------------------- */
-
-.bj-card {
-  --cw: 64px;
-  position: relative;
-  flex: none;
-  display: inline-flex;
-  flex-direction: column;
-  justify-content: space-between;
-  width: var(--cw);
-  aspect-ratio: 5 / 7;
-  padding: calc(var(--cw) * 0.1) calc(var(--cw) * 0.12);
-  border-radius: calc(var(--cw) * 0.17);
-  background: #fafafa;
-  color: #111114;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
-  font-size: calc(var(--cw) * 0.42);
-  font-weight: 500;
-  line-height: 1;
-  user-select: none;
-}
-
-.bj-card .suit {
-  font-size: calc(var(--cw) * 0.38);
-}
-
-.bj-card.red {
-  color: var(--accent);
-}
-
-.bj-card.sm {
-  --cw: 30px;
-  padding: 4px 5px;
-}
-
-.bj-card.back {
-  background:
-    repeating-linear-gradient(135deg, #1c1c1e 0 3px, transparent 3px 8px),
-    #fafafa;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), inset 0 0 0 3px #fafafa;
-}
-
-.bj-card.empty {
-  background: var(--fill);
-  box-shadow: none;
-}
-
-.bj-hand {
-  display: flex;
-  align-items: flex-end;
-}
-
-.bj-hand .bj-card + .bj-card {
-  margin-left: calc(var(--cw) * var(--overlap, 0.2) * -1);
-}
-
-.bj-hand.sm .bj-card {
-  --cw: 30px;
-}
-
-/* Other players ------------------------------------------------------------ */
+/* Other players: no cards, just who they are and where they stand. ---------- */
 
 .bj-players {
   display: flex;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .bj-player {
@@ -233,8 +71,8 @@
   flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  max-width: 100px;
+  gap: 2px;
+  max-width: 84px;
   min-width: 0;
   text-align: center;
   transition: opacity 0.2s ease;
@@ -255,70 +93,64 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 14px;
   color: var(--hint);
 }
 
+.bj-money {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 20px;
+}
+
 .bj-chips {
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-/* The stake of the current round; the empty badge keeps rows aligned. */
+/* The stake of the current round. */
 .bj-bet {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 28px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 12px;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 10px;
   background: var(--accent-tint);
   color: var(--accent-text);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .bj-bet:empty {
-  visibility: hidden;
-}
-
-.bj-mini {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.bj-mini .tag {
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  display: none;
 }
 
 .bj-status {
-  min-height: 15px;
-  font-size: 12px;
-  line-height: 15px;
+  min-height: 13px;
+  font-size: 11px;
+  line-height: 13px;
   color: var(--hint);
 }
 
 /* Dealer -------------------------------------------------------------------- */
 
 .bj-dealer {
-  padding: 14px 16px 16px;
+  padding: 10px 14px 12px;
   border-radius: var(--radius);
   background: var(--surface);
 }
 
 .bj-label {
-  margin-bottom: 10px;
-  font-size: 13px;
-  line-height: 18px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 14px;
   font-weight: 600;
   color: var(--hint);
 }
@@ -331,16 +163,11 @@
 }
 
 .bj-total {
-  font-size: 40px;
-  line-height: 40px;
+  font-size: 30px;
+  line-height: 30px;
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-}
-
-.bj-previous {
-  padding: 0 16px;
-  text-align: center;
 }
 
 /* Actions --------------------------------------------------------------------- */
@@ -352,18 +179,18 @@
 }
 
 .bj-actions button {
-  min-height: 52px;
+  min-height: 44px;
   padding: 0 8px;
-  border-radius: 16px;
+  border-radius: 14px;
 }
 
-/* My hand + tile ---------------------------------------------------------------- */
+/* My hand + tile: my cards are the biggest thing on the table. ---------------- */
 
 .bj-me {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 132px;
+  grid-template-columns: minmax(0, 1fr) 112px;
   align-items: end;
-  gap: 12px;
+  gap: 10px;
 }
 
 .bj-me > .bj-hand {
@@ -371,7 +198,7 @@
 }
 
 .bj-me > .bj-hand .bj-card {
-  --cw: 76px;
+  --cw: 64px;
 }
 
 .bj-tile {
@@ -379,33 +206,57 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   align-self: stretch;
-  min-height: 140px;
-  padding: 12px 8px;
-  border-radius: 20px;
+  padding: 8px 6px;
+  border-radius: 18px;
   background: var(--surface);
   text-align: center;
 }
 
 .bj-tile-label {
-  min-height: 16px;
-  font-size: 13px;
-  line-height: 16px;
+  min-height: 14px;
+  font-size: 12px;
+  line-height: 14px;
   color: var(--hint);
 }
 
 .bj-tile-chips {
-  font-size: 26px;
-  line-height: 30px;
+  font-size: 22px;
+  line-height: 26px;
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
+/* Short screens (small phones, Telegram's chrome eats height) ------------------ */
+
+@media (max-height: 700px) {
+  .bj-table {
+    gap: 8px;
+  }
+
+  .bj-dealer .bj-card {
+    --cw: 40px;
+  }
+
+  .bj-me > .bj-hand .bj-card {
+    --cw: 56px;
+  }
+
+  .bj-total {
+    font-size: 26px;
+    line-height: 26px;
+  }
+
+  .bj-actions button {
+    min-height: 40px;
+  }
+}
+
 /* Animation -------------------------------------------------------------------
    Classes are set by blackjack.js only on cards/totals that are new or changed,
-   so re-rendering the table does not replay anything. */
+   so re-painting the table does not replay anything. */
 
 @keyframes bj-deal {
   from {
@@ -447,8 +298,7 @@
   animation: bj-flip 0.32s ease-out var(--d, 0ms) backwards;
 }
 
-.bj-total.pop,
-.bj-mini .tag.pop {
+.bj-total.pop {
   display: inline-block;
   animation: bj-pop 0.3s var(--spring);
 }
@@ -458,15 +308,10 @@
   animation: bj-turn 1.6s ease-in-out infinite;
 }
 
-.bj-bet {
-  transition: opacity 0.2s ease;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .bj-card.deal,
   .bj-card.flip,
   .bj-total.pop,
-  .bj-mini .tag.pop,
   .bj-player.active .av,
   .bj-tile.active .av {
     animation: none;
