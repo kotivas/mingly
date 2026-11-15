@@ -27,6 +27,10 @@
   --av-bg: 62% 90%;
   --av-ink: 50% 28%;
 
+  /* System bars: the larger of the browser inset and Telegram's own, plus Telegram's header in fullscreen. */
+  --safe-top: calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+
   --radius: 12px;
   --spring: cubic-bezier(0.32, 1.28, 0.5, 1);
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -75,7 +79,7 @@ p {
 .screen {
   max-width: 560px;
   margin: 0 auto;
-  padding: 20px 16px calc(176px + env(safe-area-inset-bottom));
+  padding: calc(20px + var(--safe-top)) 16px calc(176px + var(--safe-bottom));
 }
 
 .muted {
@@ -383,7 +387,7 @@ button.secondary.danger {
 .bar {
   position: fixed;
   right: 0;
-  bottom: calc(90px + env(safe-area-inset-bottom));
+  bottom: calc(90px + var(--safe-bottom));
   left: 0;
   z-index: 9;
   padding: 0 16px;
@@ -404,7 +408,7 @@ button.secondary.danger {
 
 .tabbar {
   position: fixed;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(10px + var(--safe-bottom));
   left: 50%;
   z-index: 10;
   display: flex;
@@ -610,7 +614,7 @@ button.secondary.danger {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 96px 32px 0;
+  padding: calc(96px + var(--safe-top)) 32px 0;
   text-align: center;
 }
 

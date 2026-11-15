@@ -1019,6 +1019,12 @@ async function main() {
   }
   tg.ready();
   tg.expand();
+  // Edge-to-edge on mobile clients that support it (Bot API 8.0); the safe-area insets keep content clear of the bars.
+  try {
+    if (tg.isVersionAtLeast?.('8.0')) tg.requestFullscreen?.();
+  } catch {
+    // Not available on this client; the app runs in the normal expanded mode.
+  }
 
   await loadHubFirst();
 }
