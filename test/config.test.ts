@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { loadConfig } from '../src/config.js';
+
+const base = {
+  BOT_TOKEN: '123:abc',
+  MINI_APP_SHORT_NAME: 'play',
+  DATABASE_URL: 'postgres://localhost/mingly',
+  SESSION_SECRET: 's'.repeat(32),
+};
+
+describe('loadConfig', () => {
+  it('uses defaults for optional settings', () => {
+    const c = loadConfig(base);
+    expect(c.port).toBe(3000);
+    expect(c.host).toBe('0.0.0.0');
+  });
+
+  it('reads host and port from the environment', () => {
+    const c = loadConfig({ ...base, HOST: '127.0.0.1', PORT: '8080' });
+    expect(c).toMatchObject({ host: '127.0.0.1', port: 8080 });
+  });
+
+  it('rejects missing or weak required values', () => {
+    expect(() => loadConfig({ ...base, BOT_TOKEN: '' })).toThrow(/BOT_TOKEN/);
+    expect(() => loadConfig({ ...base, SESSION_SECRET: 'short' })).toThrow(/32/);
+    expect(() => loadConfig({ ...base, PORT: '0' })).toThrow(/PORT/);
+  });
+});

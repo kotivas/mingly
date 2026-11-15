@@ -3,8 +3,9 @@
 
 // Client renderers per game id. Each exports render(host, ctx), see games/tictactoe.js.
 import * as tictactoe from './games/tictactoe.js';
+import * as blackjack from './games/blackjack.js';
 
-const GAMES = { tictactoe };
+const GAMES = { tictactoe, blackjack };
 
 // Game-specific error codes shown to the player; unknown codes are ignored.
 const ACTION_ERRORS = {
@@ -220,6 +221,8 @@ function resultText() {
   const places = match.outcome?.placements ?? [];
   if (places.length > 0 && places.every((p) => p.place === places[0].place)) return 'Ничья';
   const mine = places.find((p) => p.userId === me);
+  // With three or more players a loss is a lower place, not a defeat.
+  if (mine && places.length > 2) return mine.place === 1 ? 'Вы победили!' : `Ваше место: ${mine.place} из ${places.length}`;
   if (mine) return mine.place === 1 ? 'Вы победили!' : 'Вы проиграли';
   const first = places.find((p) => p.place === 1);
   return first ? `Победил ${nameOf(first.userId)}` : 'Матч закончен';
@@ -253,6 +256,8 @@ function renderGame() {
       view: match.view,
       canAct: myTurn && socket?.readyState === WebSocket.OPEN,
       send: (action) => socket?.send(JSON.stringify({ type: 'action', action })),
+      // Ids inside a game view are user ids as strings.
+      name: (id) => nameOf(Number(id)),
     });
   } else {
     ui.board.replaceChildren(el('p', 'Эта игра пока не поддерживается в приложении.', 'muted'));

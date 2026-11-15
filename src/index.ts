@@ -37,8 +37,8 @@ const auth = new AuthService({
   onError: (err) => console.error('Membership check failed', err),
 });
 
-// One game for now (tic-tac-toe); game voting will replace this constant later.
-const GAME_ID = 'tictactoe';
+// One game for now; game voting will replace this constant later.
+const GAME_ID = 'blackjack';
 const games = createDefaultRegistry();
 const { minPlayers, maxPlayers } = games.require(GAME_ID).manifest;
 

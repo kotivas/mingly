@@ -111,6 +111,19 @@ The final `match` message carries `outcome.ratings: [{userId, before, after}]`.
 
 `GET /api/leaderboard` (Bearer token) returns the group's active members ordered by rating, then wins.
 
+## Games
+
+Every room plays blackjack for now (the `GAME_ID` constant in `src/index.ts`); game voting will replace it.
+Tic-tac-toe stays registered and is the reference for new games.
+
+- `tictactoe`: two players, 60 s per turn, resigning or a timeout loses.
+- `blackjack`: 2-6 players against the dealer, 5 rounds, everyone starts with 100 chips and bets 10 per round
+  (less if the stack is shorter). Actions: hit, stand, double. The dealer stands on every 17; a natural pays 3:2.
+  No splitting or insurance. Players act in seat order, 30 s per turn; a timeout stands automatically and two
+  timeouts in a row count as leaving. Places go by chips (equal chips share a place); a player who leaves is ranked
+  below everyone who stayed and loses the stake of the current round. The match ends early when fewer than
+  two players have chips. Rating weight 0.4.
+
 ## Client
 
 `public/app.js` is the shell: lobby, turn indicator, countdown (corrected by `serverTime`),
