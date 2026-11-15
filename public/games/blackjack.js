@@ -1,5 +1,5 @@
 // Blackjack table. Game modules export `render(host, ctx)`.
-// ctx: { view, canAct, send(action), name(id) }
+// ctx: { view, canAct, send(action), name(id), avatar(id) }
 //
 // Layout (top to bottom): other players (no cards), dealer, actions, my hand + my tile.
 // Only the viewer's own cards are shown; the dealer's cards are public.
@@ -48,16 +48,11 @@ function signed(n) {
   return n > 0 ? `+${n}` : String(n);
 }
 
-function hue(id) {
-  let h = 0;
-  for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return h;
-}
-
-// Tonal initial avatar, same recipe as the rest of the platform (.av + --h).
-function avatar(id, label, size) {
-  const node = el('span', (label || '?').trim().charAt(0).toUpperCase(), size ? `av ${size}` : 'av');
-  node.style.setProperty('--h', String(hue(id)));
+// Real avatar from the platform (photo with initial fallback, same as the lobby list).
+// `ctx.avatar(id)` is provided by app.js; the fallback only keeps the module usable on its own.
+function makeAvatar(ctx, id, label) {
+  if (typeof ctx.avatar === 'function') return ctx.avatar(id);
+  const node = el('span', (label || '?').trim().charAt(0).toUpperCase(), 'av');
   node.setAttribute('aria-hidden', 'true');
   return node;
 }
@@ -128,12 +123,13 @@ function handNode(cards, owner, anim) {
   return row;
 }
 
-// The dealer's total pops when its value changes.
-function totalNode(value, anim) {
+// A total that pops when its value changes.
+function totalNode(value, key, className, anim) {
   const text = String(value);
-  const node = el('span', text, 'bj-total');
-  if (anim.animate && anim.prev.has('t|dealer') && anim.prev.get('t|dealer') !== text) node.classList.add('pop');
-  anim.next.set('t|dealer', text);
+  const slot = `t|${key}`;
+  const node = el('span', text, className);
+  if (anim.animate && anim.prev.has(slot) && anim.prev.get(slot) !== text) node.classList.add('pop');
+  anim.next.set(slot, text);
   return node;
 }
 
@@ -158,12 +154,12 @@ function seatClasses(base, seat, view) {
   return classes.join(' ');
 }
 
-function playerBlock(seat, view, name) {
-  const label = name(seat.id);
+function playerBlock(seat, view, ctx) {
+  const label = ctx.name(seat.id);
   const block = el('div', '', seatClasses('bj-player', seat, view));
   const money = el('div', '', 'bj-money');
   money.append(el('span', String(seat.chips), 'bj-chips'), betBadge(seat, view));
-  block.append(avatar(seat.id, label, 'sm'), el('div', label, 'bj-name'), money, el('div', statusText(seat, view), 'bj-status'));
+  block.append(makeAvatar(ctx, seat.id, label), el('div', label, 'bj-name'), money, el('div', statusText(seat, view), 'bj-status'));
   return block;
 }
 
@@ -171,20 +167,28 @@ function dealerBlock(view, anim) {
   const block = el('div', '', 'bj-dealer');
   block.append(el('div', t('bj.dealer'), 'bj-label'));
   const row = el('div', '', 'bj-dealer-row');
-  row.append(handNode(view.dealer, 'dealer', anim), totalNode(view.dealerTotal === null ? 0 : view.dealerTotal, anim));
+  row.append(
+    handNode(view.dealer, 'dealer', anim),
+    totalNode(view.dealerTotal === null ? 0 : view.dealerTotal, 'dealer', 'bj-total', anim),
+  );
   block.append(row);
   return block;
 }
 
-function meBlock(seat, view, name, anim) {
-  const label = name(seat.id);
+// My tile: the hand value is the biggest number on it (green on 21, red on bust).
+function meBlock(seat, view, ctx, anim) {
+  const label = ctx.name(seat.id);
   const block = el('div', '', 'bj-me');
 
   const tile = el('div', '', seatClasses('bj-tile', seat, view));
-  const info = [seat.total !== null ? String(seat.total) : '', statusText(seat, view)].filter(Boolean).join(' · ');
+  tile.append(el('div', statusText(seat, view), 'bj-tile-label'));
+  if (seat.total !== null) {
+    const level = seat.total > 21 ? ' bust' : seat.total === 21 ? ' top' : '';
+    tile.append(totalNode(seat.total, 'me', `bj-mytotal${level}`, anim));
+  }
   const money = el('div', '', 'bj-money');
-  money.append(el('span', String(seat.chips), 'bj-tile-chips'), betBadge(seat, view));
-  tile.append(el('div', info, 'bj-tile-label'), avatar(seat.id, label, 'sm'), money);
+  money.append(makeAvatar(ctx, seat.id, label), el('span', String(seat.chips), 'bj-tile-chips'), betBadge(seat, view));
+  tile.append(money);
   tile.setAttribute('aria-label', `${label} (${t('group.you')})`);
 
   block.append(handNode(seat.hand, seat.id, anim), tile);
@@ -233,7 +237,8 @@ function settled(view, round) {
 
 // --- Entry ------------------------------------------------------------------
 
-function paint(host, { view, canAct, send, name }) {
+function paint(host, ctx) {
+  const { view, canAct, send } = ctx;
   const me = view.you === null ? undefined : view.seats.find((s) => s.id === view.you);
   const others = view.seats.filter((s) => s !== me);
   const anim = createAnim(host, view);
@@ -242,18 +247,18 @@ function paint(host, { view, canAct, send, name }) {
   nodes.push(el('div', t('bj.round', { n: view.round, total: view.totalRounds }), 'muted small center'));
 
   const players = el('div', '', 'bj-players');
-  for (const seat of others) players.append(playerBlock(seat, view, name));
+  for (const seat of others) players.append(playerBlock(seat, view, ctx));
   nodes.push(players);
 
   nodes.push(dealerBlock(view, anim));
   if (view.phase === 'playing' && me !== undefined) nodes.push(actionsBlock(me, canAct, send));
-  if (me !== undefined) nodes.push(meBlock(me, view, name, anim));
+  if (me !== undefined) nodes.push(meBlock(me, view, ctx, anim));
 
   memory.set(host, anim.next);
   host.classList.add('bj-table');
   host.replaceChildren(...nodes);
 
-  // Time the dealer's cards need to finish flipping and dealing.
+// Time the dealer's cards need to finish flipping and dealing.
   return anim.animate && anim.count > 0 ? Math.min(anim.count * STAGGER_MS, MAX_DELAY_MS) + CARD_ANIM_MS : 0;
 }
 

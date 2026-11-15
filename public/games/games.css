@@ -60,6 +60,82 @@
 
 /* Other players: no cards, just who they are and where they stand. ---------- */
 
+/* Blackjack table. Only mingy tokens from app.css; works in both light and dark theme.
+   The table fills the screen: players on top, dealer in the middle, my hand at the bottom.
+   Replaces the old .bj-* rules. */
+
+.bj-table {
+  /* Height taken by everything around the board (turn line, timer, resign button, paddings).
+     Tune this one number if the table ends up too tall or too short. */
+  --bj-chrome: 230px;
+  --dealer-cw: clamp(38px, min(14vw, 8dvh), 64px);
+  --mine-cw: clamp(52px, min(21vw, 11dvh), 92px);
+
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: calc(var(--tg-viewport-stable-height, 100dvh) - var(--bj-chrome) - var(--safe-top) - var(--safe-bottom));
+}
+
+/* In a match the Ready button is gone, so the screen needs less room for the floating layer
+   than the 176px app.css reserves: only the tab bar is left. */
+.screen:has(> .bj-table) {
+  padding-bottom: calc(96px + var(--safe-bottom));
+}
+
+/* Cards ----------------------------------------------------------------- */
+
+.bj-card {
+  --cw: var(--dealer-cw);
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: var(--cw);
+  aspect-ratio: 5 / 7;
+  padding: calc(var(--cw) * 0.1) calc(var(--cw) * 0.12);
+  border-radius: calc(var(--cw) * 0.17);
+  background: #fafafa;
+  color: #111114;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+  font-size: calc(var(--cw) * 0.42);
+  font-weight: 500;
+  line-height: 1;
+  user-select: none;
+}
+
+.bj-card .suit {
+  font-size: calc(var(--cw) * 0.38);
+}
+
+.bj-card.red {
+  color: var(--accent);
+}
+
+.bj-card.back {
+  background:
+    repeating-linear-gradient(135deg, #1c1c1e 0 3px, transparent 3px 8px),
+    #fafafa;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), inset 0 0 0 3px #fafafa;
+}
+
+.bj-card.empty {
+  background: var(--fill);
+  box-shadow: none;
+}
+
+.bj-hand {
+  display: flex;
+  align-items: flex-end;
+}
+
+.bj-hand .bj-card + .bj-card {
+  margin-left: calc(var(--cw) * var(--overlap, 0.2) * -1);
+}
+
+/* Other players: no cards, just who they are and where they stand. ---------- */
+
 .bj-players {
   display: flex;
   justify-content: center;
@@ -71,11 +147,15 @@
   flex: 1;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  max-width: 84px;
+  gap: 3px;
+  max-width: 88px;
   min-width: 0;
   text-align: center;
   transition: opacity 0.2s ease;
+}
+
+.bj-player .av {
+  --size: 46px;
 }
 
 .bj-player.inactive,
@@ -93,8 +173,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
-  line-height: 14px;
+  font-size: 13px;
+  line-height: 16px;
   color: var(--hint);
 }
 
@@ -103,11 +183,11 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 20px;
+  min-height: 22px;
 }
 
 .bj-chips {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -117,13 +197,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 22px;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 10px;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
   background: var(--accent-tint);
   color: var(--accent-text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -133,24 +213,25 @@
 }
 
 .bj-status {
-  min-height: 13px;
-  font-size: 11px;
-  line-height: 13px;
+  min-height: 14px;
+  font-size: 12px;
+  line-height: 14px;
   color: var(--hint);
 }
 
-/* Dealer -------------------------------------------------------------------- */
+/* Dealer: sits in the middle of the free space. -------------------------------- */
 
 .bj-dealer {
-  padding: 10px 14px 12px;
+  margin-block: auto;
+  padding: 14px 16px 16px;
   border-radius: var(--radius);
   background: var(--surface);
 }
 
 .bj-label {
-  margin-bottom: 6px;
-  font-size: 12px;
-  line-height: 14px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  line-height: 16px;
   font-weight: 600;
   color: var(--hint);
 }
@@ -163,8 +244,8 @@
 }
 
 .bj-total {
-  font-size: 30px;
-  line-height: 30px;
+  font-size: 40px;
+  line-height: 40px;
   font-weight: 700;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
@@ -179,16 +260,16 @@
 }
 
 .bj-actions button {
-  min-height: 44px;
+  min-height: 52px;
   padding: 0 8px;
-  border-radius: 14px;
+  border-radius: 16px;
 }
 
 /* My hand + tile: my cards are the biggest thing on the table. ---------------- */
 
 .bj-me {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 112px;
+  grid-template-columns: minmax(0, 1fr) 128px;
   align-items: end;
   gap: 10px;
 }
@@ -198,7 +279,7 @@
 }
 
 .bj-me > .bj-hand .bj-card {
-  --cw: 64px;
+  --cw: var(--mine-cw);
 }
 
 .bj-tile {
@@ -206,26 +287,46 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 2px;
   align-self: stretch;
-  padding: 8px 6px;
-  border-radius: 18px;
+  padding: 10px 6px;
+  border-radius: 20px;
   background: var(--surface);
   text-align: center;
 }
 
 .bj-tile-label {
-  min-height: 14px;
-  font-size: 12px;
-  line-height: 14px;
+  min-height: 16px;
+  font-size: 13px;
+  line-height: 16px;
   color: var(--hint);
 }
 
-.bj-tile-chips {
-  font-size: 22px;
-  line-height: 26px;
+/* The hand value: the number the player decides by. */
+.bj-mytotal {
+  font-size: 56px;
+  line-height: 58px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.bj-mytotal.top {
+  color: var(--ready);
+}
+
+.bj-mytotal.bust {
+  color: var(--danger);
+}
+
+.bj-tile .av {
+  --size: 28px;
+}
+
+.bj-tile-chips {
+  font-size: 17px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -233,24 +334,29 @@
 
 @media (max-height: 700px) {
   .bj-table {
-    gap: 8px;
+    gap: 10px;
   }
 
-  .bj-dealer .bj-card {
-    --cw: 40px;
+  .bj-player .av {
+    --size: 38px;
   }
 
-  .bj-me > .bj-hand .bj-card {
-    --cw: 56px;
+  .bj-dealer {
+    padding: 10px 14px 12px;
   }
 
   .bj-total {
-    font-size: 26px;
-    line-height: 26px;
+    font-size: 32px;
+    line-height: 32px;
+  }
+
+  .bj-mytotal {
+    font-size: 44px;
+    line-height: 46px;
   }
 
   .bj-actions button {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 
@@ -298,7 +404,8 @@
   animation: bj-flip 0.32s ease-out var(--d, 0ms) backwards;
 }
 
-.bj-total.pop {
+.bj-total.pop,
+.bj-mytotal.pop {
   display: inline-block;
   animation: bj-pop 0.3s var(--spring);
 }
@@ -312,6 +419,7 @@
   .bj-card.deal,
   .bj-card.flip,
   .bj-total.pop,
+  .bj-mytotal.pop,
   .bj-player.active .av,
   .bj-tile.active .av {
     animation: none;

@@ -45,6 +45,8 @@ let confirmResign = false;
 let wasMyTurn = false;
 let toastTimer = null;
 const names = new Map();
+/** Photo urls by user id, filled together with `names`; the game boards draw avatars from here. */
+const photos = new Map();
 let socket = null;
 let retry = 0;
 let reconnectTimer = null;
@@ -877,6 +879,9 @@ function renderGame() {
       },
       // Ids inside a game view are user ids as strings.
       name: (id) => nameOf(Number(id)),
+      // Same avatar as in the lobby: photo if there is one, the initial underneath.
+      avatar: (id, size) =>
+        avatar({ key: Number(id), name: nameOf(Number(id)), photoUrl: photos.get(Number(id)) }, size),
     });
   } else {
     g.board.replaceChildren(el('p', t('game.unsupported'), 'muted'));
@@ -973,7 +978,10 @@ function connect() {
       relogins = 0;
     } else if (msg.type === 'state') {
       lobby = msg.state;
-      for (const p of lobby.players) names.set(p.userId, displayName(p));
+      for (const p of lobby.players) {
+        names.set(p.userId, displayName(p));
+        photos.set(p.userId, p.photoUrl);
+      }
       render();
     } else if (msg.type === 'match') {
       onMatch(msg.match);
