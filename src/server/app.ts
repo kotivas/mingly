@@ -38,8 +38,26 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
 
   app.get('/health', async () => ({ ok: true }));
 
-  app.post<{ Body: { initData: string } }>(
+  app.post<{ Body: { initData: string; room?: string } }>(
     '/api/auth',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['initData'],
+          additionalProperties: false,
+          properties: {
+            initData: { type: 'string', minLength: 1, maxLength: 8192 },
+            room: { type: 'string', minLength: 1, maxLength: 64 },
+          },
+        },
+      },
+    },
+    async (req) => deps.auth.authenticate(req.body.initData, req.body.room),
+  );
+
+  app.post<{ Body: { initData: string } }>(
+    '/api/hub',
     {
       schema: {
         body: {
@@ -50,7 +68,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         },
       },
     },
-    async (req) => deps.auth.authenticate(req.body.initData),
+    async (req) => deps.auth.hub(req.body.initData),
   );
 
   app.get('/api/me', async (req) => {

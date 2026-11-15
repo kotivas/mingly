@@ -1,0 +1,269 @@
+// Translations and language state. Plural entries are objects keyed by Intl.PluralRules categories.
+
+const STRINGS = {
+  ru: {
+    'tab.profile': 'Профиль',
+    'tab.group': 'Группа',
+    'tab.settings': 'Настройки',
+
+    'profile.average': 'Средний рейтинг',
+    'profile.average.empty': 'Рейтинг появится после первой игры',
+    'profile.groups': 'Группы',
+    'profile.groupCount': { one: '{n} группа', few: '{n} группы', many: '{n} групп', other: '{n} группы' },
+    'profile.empty': 'Здесь появятся группы, в которых вы открыли Mingly. Напишите /room в группе с ботом.',
+    'profile.hint': 'Выберите группу, чтобы открыть её комнату.',
+
+    'settings.appearance': 'Оформление',
+    'settings.theme': 'Тема',
+    'settings.language': 'Язык',
+    'theme.light': 'Светлая',
+    'theme.dark': 'Тёмная',
+
+    'group.members': { one: '{n} участник', few: '{n} участника', many: '{n} участников', other: '{n} участника' },
+    'group.online': '{n} в сети',
+    'group.room': 'Комната',
+    'group.leaderboard': 'Рейтинг группы',
+    'group.place': '{rank}-е место из {total}',
+    'group.alone': 'Пока в рейтинге один',
+    'group.you': 'вы',
+    'group.admin': 'админ',
+    'group.offline': 'не в сети',
+    'group.playing': 'играет',
+    'group.ready': 'готов',
+
+    'record.none': 'Ещё не играли',
+    'record.wins': { one: '{n} победа', few: '{n} победы', many: '{n} побед', other: '{n} победы' },
+    'record.games': { one: '{n} игра', few: '{n} игры', many: '{n} игр', other: '{n} игры' },
+    'record.summary': '{wins}, {games}',
+    'record.noGames': 'Пока без игр',
+
+    'lobby.connecting': 'Подключаемся…',
+    'lobby.reconnecting': 'Переподключение…',
+    'lobby.matchOn': 'Матч идёт.',
+    'lobby.spectating': 'Матч идёт, вы наблюдаете.',
+    'lobby.waiting': 'Готовы {ready} из {online}. Ждём остальных…',
+    'lobby.callFriends': 'Нажмите «Готов» и позовите друзей: игра начнётся от {min} игроков.',
+    'lobby.pressReady': 'Нажмите «Готов». Игра начнётся от {min} игроков.',
+    'lobby.ready': 'Готов',
+    'lobby.notReady': 'Не готов',
+
+    'game.yourTurn': 'Ваш ход',
+    'game.turnOf': 'Ходит {names}',
+    'game.watching': 'Вы наблюдаете. Ходит {names}',
+    'game.timeLeft': 'Осталось {sec} с',
+    'game.resign': 'Сдаться',
+    'game.resignConfirm': 'Точно сдаться?',
+    'game.back': 'В лобби',
+    'game.unsupported': 'Эта игра пока не поддерживается в приложении.',
+    'result.aborted': 'Матч отменён. Рейтинг не изменился.',
+    'result.draw': 'Ничья',
+    'result.win': 'Вы победили!',
+    'result.lose': 'Вы проиграли',
+    'result.place': 'Ваше место: {place} из {total}',
+    'result.winner': 'Победил {name}',
+    'result.over': 'Матч закончен',
+    'result.rating': 'Рейтинг {rating} ({delta})',
+
+    'ttt.cell': 'Клетка {n}',
+    'ttt.youPlay': 'Вы играете за {mark}',
+
+    'bj.stood': 'Хватит',
+    'bj.bust': 'Перебор',
+    'bj.blackjack': 'Блэкджек!',
+    'bj.out': 'Без фишек',
+    'bj.left': 'Вышел',
+    'bj.win': 'выигрыш',
+    'bj.lose': 'проигрыш',
+    'bj.push': 'ничья',
+    'bj.resultBlackjack': 'блэкджек',
+    'bj.dealer': 'Дилер',
+    'bj.turn': 'Ходит',
+    'bj.chips': 'Фишки {n}',
+    'bj.chipsBet': 'Фишки {n}, ставка {bet}',
+    'bj.round': 'Раздача {n} из {total}',
+    'bj.previous': 'Прошлая раздача: {parts}',
+    'bj.last': 'Последняя раздача: {parts}',
+    'bj.hit': 'Взять',
+    'bj.stand': 'Хватит',
+    'bj.double': 'Удвоить',
+
+    'err.not_your_turn': 'Сейчас не ваш ход.',
+    'err.cell_taken': 'Клетка занята.',
+    'err.match_finished': 'Матч уже закончен.',
+    'err.match_aborted': 'Матч отменён.',
+    'err.no_match': 'Матч не идёт.',
+
+    'auth.invalid_init_data': 'Не удалось проверить данные Telegram. Откройте приложение заново.',
+    'auth.init_data_expired': 'Сессия устарела. Закройте приложение и откройте заново.',
+    'auth.no_room': 'Откройте приложение по кнопке в группе.',
+    'auth.unknown_room': 'Комната не найдена. Напишите /room в группе.',
+    'auth.not_a_member': 'Вы не участник этой группы.',
+    'auth.room_unavailable': 'Не удалось проверить группу. Попробуйте позже.',
+    'auth.unknown': 'Что-то пошло не так.',
+    'auth.title': 'Не получилось войти',
+    'ws.denied': 'Нет доступа',
+    'ws.tooMany': 'Слишком много подключений',
+    'ws.tooManyText': 'Закройте лишние окна приложения и откройте заново.',
+    'net.offline': 'Нет связи с сервером.',
+    'net.offlineTitle': 'Нет соединения',
+    'net.retry': 'Повторить',
+    'open.title': 'Откройте из Telegram',
+    'open.text': 'Откройте приложение из Telegram.',
+  },
+
+  en: {
+    'tab.profile': 'Profile',
+    'tab.group': 'Group',
+    'tab.settings': 'Settings',
+
+    'profile.average': 'Average rating',
+    'profile.average.empty': 'Your rating appears after the first game',
+    'profile.groups': 'Groups',
+    'profile.groupCount': { one: '{n} group', other: '{n} groups' },
+    'profile.empty': 'Groups where you open Mingly will show up here. Send /room in a group with the bot.',
+    'profile.hint': 'Pick a group to open its room.',
+
+    'settings.appearance': 'Appearance',
+    'settings.theme': 'Theme',
+    'settings.language': 'Language',
+    'theme.light': 'Light',
+    'theme.dark': 'Dark',
+
+    'group.members': { one: '{n} member', other: '{n} members' },
+    'group.online': '{n} online',
+    'group.room': 'Room',
+    'group.leaderboard': 'Group ranking',
+    'group.place': '#{rank} of {total}',
+    'group.alone': 'Only one in the ranking',
+    'group.you': 'you',
+    'group.admin': 'admin',
+    'group.offline': 'offline',
+    'group.playing': 'playing',
+    'group.ready': 'ready',
+
+    'record.none': 'No games yet',
+    'record.wins': { one: '{n} win', other: '{n} wins' },
+    'record.games': { one: '{n} game', other: '{n} games' },
+    'record.summary': '{wins} in {games}',
+    'record.noGames': 'No games yet',
+
+    'lobby.connecting': 'Connecting…',
+    'lobby.reconnecting': 'Reconnecting…',
+    'lobby.matchOn': 'A match is on.',
+    'lobby.spectating': 'A match is on, you are watching.',
+    'lobby.waiting': '{ready} of {online} ready. Waiting for the others…',
+    'lobby.callFriends': 'Tap Ready and invite friends: a game starts with {min} players.',
+    'lobby.pressReady': 'Tap Ready. A game starts with {min} players.',
+    'lobby.ready': 'Ready',
+    'lobby.notReady': 'Not ready',
+
+    'game.yourTurn': 'Your turn',
+    'game.turnOf': '{names} to move',
+    'game.watching': 'You are watching. {names} to move',
+    'game.timeLeft': '{sec} s left',
+    'game.resign': 'Resign',
+    'game.resignConfirm': 'Really resign?',
+    'game.back': 'Back to lobby',
+    'game.unsupported': 'This game is not supported in the app yet.',
+    'result.aborted': 'The match was cancelled. Rating is unchanged.',
+    'result.draw': 'Draw',
+    'result.win': 'You won!',
+    'result.lose': 'You lost',
+    'result.place': 'Your place: {place} of {total}',
+    'result.winner': '{name} won',
+    'result.over': 'Match over',
+    'result.rating': 'Rating {rating} ({delta})',
+
+    'ttt.cell': 'Cell {n}',
+    'ttt.youPlay': 'You play {mark}',
+
+    'bj.stood': 'Stand',
+    'bj.bust': 'Bust',
+    'bj.blackjack': 'Blackjack!',
+    'bj.out': 'Out of chips',
+    'bj.left': 'Left',
+    'bj.win': 'win',
+    'bj.lose': 'loss',
+    'bj.push': 'push',
+    'bj.resultBlackjack': 'blackjack',
+    'bj.dealer': 'Dealer',
+    'bj.turn': 'Playing',
+    'bj.chips': 'Chips {n}',
+    'bj.chipsBet': 'Chips {n}, bet {bet}',
+    'bj.round': 'Round {n} of {total}',
+    'bj.previous': 'Previous round: {parts}',
+    'bj.last': 'Last round: {parts}',
+    'bj.hit': 'Hit',
+    'bj.stand': 'Stand',
+    'bj.double': 'Double',
+
+    'err.not_your_turn': 'It is not your turn.',
+    'err.cell_taken': 'That cell is taken.',
+    'err.match_finished': 'The match is already over.',
+    'err.match_aborted': 'The match was cancelled.',
+    'err.no_match': 'No match is running.',
+
+    'auth.invalid_init_data': 'Telegram data could not be verified. Reopen the app.',
+    'auth.init_data_expired': 'The session expired. Close the app and open it again.',
+    'auth.no_room': 'Open the app with the button in a group.',
+    'auth.unknown_room': 'Room not found. Send /room in the group.',
+    'auth.not_a_member': 'You are not a member of this group.',
+    'auth.room_unavailable': 'Could not check the group. Try again later.',
+    'auth.unknown': 'Something went wrong.',
+    'auth.title': 'Could not sign in',
+    'ws.denied': 'No access',
+    'ws.tooMany': 'Too many connections',
+    'ws.tooManyText': 'Close the extra app windows and open it again.',
+    'net.offline': 'No connection to the server.',
+    'net.offlineTitle': 'No connection',
+    'net.retry': 'Try again',
+    'open.title': 'Open from Telegram',
+    'open.text': 'Open the app from Telegram.',
+  },
+};
+
+export const LANGUAGES = ['ru', 'en'];
+const STORE_KEY = 'mingly.lang';
+
+let lang = 'ru';
+let rules = new Intl.PluralRules(lang);
+
+function readStored() {
+  try {
+    const v = localStorage.getItem(STORE_KEY);
+    return LANGUAGES.includes(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Initial language: the saved choice, else Telegram's language, else the browser's. */
+export function initLang(telegramCode) {
+  const guess = (telegramCode || navigator.language || 'ru').slice(0, 2).toLowerCase();
+  setLang(readStored() ?? (guess === 'ru' ? 'ru' : 'en'), false);
+}
+
+export function setLang(next, save = true) {
+  if (!LANGUAGES.includes(next)) return;
+  lang = next;
+  rules = new Intl.PluralRules(next);
+  document.documentElement.lang = next;
+  if (save) {
+    try {
+      localStorage.setItem(STORE_KEY, next);
+    } catch {
+      // Storage can be blocked; the choice then lasts until the app closes.
+    }
+  }
+}
+
+export function getLang() {
+  return lang;
+}
+
+/** Translate `key`; `params.n` selects the plural form when the entry has forms. */
+export function t(key, params = {}) {
+  let value = STRINGS[lang][key] ?? STRINGS.ru[key] ?? key;
+  if (typeof value === 'object') value = value[rules.select(params.n)] ?? value.other;
+  return value.replace(/\{(\w+)\}/g, (m, name) => (name in params ? String(params[name]) : m));
+}

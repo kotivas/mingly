@@ -9,13 +9,16 @@ game screen (stage 5) and the group rating (stage 6). XP and currency are not us
 
 ## How it works
 
-1. An admin sends `/start` (or `/room`) in a group. The bot creates one room per group
+1. An admin sends `/room` in a group (`/start` only answers in a private chat). The bot creates one room per group
    and replies with a button linking to `https://t.me/<bot>/<app>?startapp=<room_id>`.
 2. The Mini App sends Telegram `initData` to `POST /api/auth`.
-3. The server verifies the HMAC signature, reads the room from the signed `start_param`,
+3. The server verifies the HMAC signature, reads the room from the signed `start_param`
+   (or from the `room` field when the user picks a group inside the app),
    asks Telegram whether the user is a member of that group, creates the user and the
    per-group profile on first visit, and returns a signed session token.
 4. `GET /api/me` returns the profile for a `Bearer` token.
+5. `POST /api/hub` takes only `initData` and returns the personal page: the user, the mean rating
+   over groups with games, and every active group with rating and place. It reads and writes nothing else.
 
 ## Lobby (WebSocket `/ws`)
 
@@ -126,10 +129,21 @@ Tic-tac-toe stays registered and is the reference for new games.
 
 ## Client
 
-`public/app.js` is the shell: lobby, turn indicator, countdown (corrected by `serverTime`),
-resign with confirmation, spectator mode, the group leaderboard and the result screen with the rating change, which stays until the player
-presses "В лобби". Each game adds `public/games/<id>.js` exporting
-`render(host, { view, canAct, send })` and registers it in the `GAMES` map in `app.js`.
+`public/app.js` is the shell with three tabs behind a floating tab bar: Profile (shown when the app is
+opened outside a group; lists the user's groups, best rating first, and opens a group's room on tap),
+Group (shown after entering through a group or picking one; lobby, match, group ranking) and Settings
+(theme and language). The lobby marks each player with the Telegram chat tag or admin title
+(`custom_title` for admins, `tag` for members); admins are shown in green. Match screen: turn
+indicator, countdown (corrected by `serverTime`), resign with confirmation, spectator mode, and a result
+screen with the rating change that stays until the player presses "Back to lobby".
+
+- Themes: one fixed light and one fixed dark theme (tokens in `public/app.css`); Telegram's theme
+  parameters are not used. The default follows the system setting; the choice is stored locally.
+- Languages: Russian and English, strings in `public/i18n.js`.
+- Icons: Lucide, inlined in `public/icons.js`.
+- Haptics: `public/haptics.js` wraps `Telegram.WebApp.HapticFeedback`; every call is optional.
+- Each game adds `public/games/<id>.js` exporting `render(host, { view, canAct, send, name })`
+  and registers it in the `GAMES` map in `app.js`. Game text goes through `t()` from `i18n.js`.
 
 ## Setup
 

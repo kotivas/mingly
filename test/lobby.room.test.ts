@@ -7,6 +7,8 @@ const user = (userId: number): LobbyUser => ({
   lastName: null,
   username: null,
   photoUrl: null,
+  tag: null,
+  isAdmin: false,
 });
 
 function roomWith(limits: { min: number; max: number }, ...ids: number[]): Room {

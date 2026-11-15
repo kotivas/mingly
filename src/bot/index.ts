@@ -48,8 +48,9 @@ export function createBot(deps: BotDeps): Bot {
     }
   }
 
-  bot.command(['start', 'room'], async (ctx) => {
+  async function handleRoom(ctx: Context): Promise<void> {
     const chat = ctx.chat;
+    if (!chat) return;
 
     if (chat.type === 'private') {
       const kb = new InlineKeyboard().url(
@@ -84,6 +85,12 @@ export function createBot(deps: BotDeps): Bot {
     let text = created ? MSG.roomCreated : MSG.roomExists;
     if (!(await botIsAdmin(ctx))) text += `\n\n${MSG.makeMeAdmin}`;
     await ctx.reply(text, { reply_markup: kb });
+  }
+
+  // /room is the group command; /start is only the entry point of a private chat.
+  bot.command('room', handleRoom);
+  bot.command('start', async (ctx) => {
+    if (ctx.chat.type === 'private') await handleRoom(ctx);
   });
 
   // Group upgraded to a supergroup: the chat id changes, keep the room.

@@ -70,7 +70,7 @@ describe.skipIf(!TEST_DATABASE_URL)('bot (postgres)', () => {
     anonymous?: boolean;
   }): Update {
     const chatId = opts.chatId ?? CHAT;
-    const text = opts.text ?? '/start';
+    const text = opts.text ?? '/room';
     const chat = { id: chatId, type: opts.type ?? 'supergroup', title: 'Friends' };
     return {
       update_id: updateId++,
@@ -91,7 +91,7 @@ describe.skipIf(!TEST_DATABASE_URL)('bot (postgres)', () => {
   const sent = () => calls.filter((c) => c.method === 'sendMessage');
   const buttonUrl = (c: ApiCall) => c.payload.reply_markup.inline_keyboard[0][0].url as string;
 
-  it('admin /start creates the room and replies with a Mini App direct link', async () => {
+  it('admin /room creates the room and replies with a Mini App direct link', async () => {
     await bot.handleUpdate(command({ from: ADMIN }));
 
     const group = await findGroupByChatId(db.pool, CHAT);
@@ -105,7 +105,7 @@ describe.skipIf(!TEST_DATABASE_URL)('bot (postgres)', () => {
     expect(buttonUrl(msg)).toMatch(/^https:\/\/t\.me\/MinglyApp\/play\?startapp=[A-Za-z0-9_-]{12}$/);
   });
 
-  it('repeated /start does not duplicate the room and keeps the same link', async () => {
+  it('repeated /room does not duplicate the room and keeps the same link', async () => {
     await bot.handleUpdate(command({ from: ADMIN }));
     await bot.handleUpdate(command({ from: ADMIN }));
     await bot.handleUpdate(command({ from: USER }));
@@ -129,11 +129,16 @@ describe.skipIf(!TEST_DATABASE_URL)('bot (postgres)', () => {
     expect(await findGroupByChatId(db.pool, CHAT)).not.toBeNull();
   });
 
-  it('works through /room and the /start@bot form', async () => {
-    await bot.handleUpdate(command({ from: ADMIN, text: '/room' }));
-    await bot.handleUpdate(command({ from: ADMIN, text: '/start@MinglyApp' }));
+  it('works through the /room@bot form', async () => {
+    await bot.handleUpdate(command({ from: ADMIN, text: '/room@MinglyApp' }));
     expect((await db.pool.query('SELECT 1 FROM groups')).rowCount).toBe(1);
-    expect(sent()).toHaveLength(2);
+    expect(sent()).toHaveLength(1);
+  });
+
+  it('ignores /start in a group, where /room is the command', async () => {
+    await bot.handleUpdate(command({ from: ADMIN, text: '/start' }));
+    expect(await findGroupByChatId(db.pool, CHAT)).toBeNull();
+    expect(sent()).toHaveLength(0);
   });
 
   it('warns when the bot is not an admin in the group', async () => {
@@ -149,7 +154,7 @@ describe.skipIf(!TEST_DATABASE_URL)('bot (postgres)', () => {
   });
 
   it('in a private chat explains how to use the bot and offers an add-to-group link', async () => {
-    await bot.handleUpdate(command({ from: USER, chatId: USER, type: 'private' }));
+    await bot.handleUpdate(command({ from: USER, chatId: USER, type: 'private', text: '/start' }));
     expect((await db.pool.query('SELECT 1 FROM groups')).rowCount).toBe(0);
     expect(sent()[0]!.payload.text).toBe(MSG.privateHint);
     expect(buttonUrl(sent()[0]!)).toBe('https://t.me/MinglyApp?startgroup=true');

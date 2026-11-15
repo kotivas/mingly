@@ -6,6 +6,9 @@ export interface LobbyUser {
   lastName: string | null;
   username: string | null;
   photoUrl: string | null;
+  /** Chat tag or admin title, from Telegram. */
+  tag: string | null;
+  isAdmin: boolean;
 }
 
 /** Player-count limits of the game that will be started. */
@@ -22,6 +25,8 @@ export interface LobbyPlayerView {
   lastName: string | null;
   username: string | null;
   photoUrl: string | null;
+  tag: string | null;
+  isAdmin: boolean;
   online: boolean;
   ready: boolean;
   inMatch: boolean;
@@ -183,6 +188,8 @@ export class Room {
         lastName: p.user.lastName,
         username: p.user.username,
         photoUrl: p.user.photoUrl,
+        tag: p.user.tag,
+        isAdmin: p.user.isAdmin,
         online: p.connections > 0,
         ready: p.ready,
         inMatch: inMatch.has(p.user.userId),

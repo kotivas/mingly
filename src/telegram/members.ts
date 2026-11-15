@@ -7,6 +7,8 @@ export interface ChatMemberInfo {
   /** Currently in the chat (restricted users count only if still present). */
   isMember: boolean;
   isAdmin: boolean;
+  /** Custom title of an admin or tag of a member, if one is set. */
+  tag: string | null;
 }
 
 /** Looks up a user's standing in a chat. Throws if Telegram cannot answer. */
@@ -22,7 +24,9 @@ export function grammyMemberLookup(api: Api): ChatMemberLookup {
       const isAdmin = status === 'creator' || status === 'administrator';
       const isMember =
         isAdmin || status === 'member' || (status === 'restricted' && (m as any).is_member === true);
-      return { status, isMember, isAdmin };
+      const raw = (m as { custom_title?: string; tag?: string }).custom_title ?? (m as { tag?: string }).tag;
+      const tag = typeof raw === 'string' && raw.trim() !== '' ? raw.trim().slice(0, 32) : null;
+      return { status, isMember, isAdmin, tag };
     },
   };
 }

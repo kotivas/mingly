@@ -22,7 +22,6 @@ export interface UserRow {
 export interface MemberRow {
   rating: number;
   xp: number;
-  balance: number;
 }
 
 const GROUP_COLS = 'id, public_id, telegram_chat_id, title, season_id';
@@ -50,7 +49,7 @@ function toUser(r: any): UserRow {
 }
 
 function toMember(r: any): MemberRow {
-  return { rating: r.rating, xp: r.xp, balance: r.balance };
+  return { rating: r.rating, xp: r.xp };
 }
 
 /** 12 url-safe chars, fits Telegram's start_param alphabet. */
@@ -127,7 +126,7 @@ export async function upsertMember(db: Db, groupId: number, userId: number): Pro
     `INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)
      ON CONFLICT (group_id, user_id)
        DO UPDATE SET is_active = true, last_seen_at = now()
-     RETURNING rating, xp, balance`,
+     RETURNING rating, xp`,
     [groupId, userId],
   );
   return toMember(rows[0]);
@@ -174,6 +173,41 @@ export async function loadStanding(db: Db, groupId: number, userId: number): Pro
   };
 }
 
+export interface GroupStanding extends Standing {
+  publicId: string;
+  title: string;
+  rating: number;
+}
+
+/** Active groups of a user, best rating first. */
+export async function listGroups(db: Db, telegramId: number): Promise<GroupStanding[]> {
+  const { rows } = await db.query(
+    `SELECT public_id, title, rating, rank, member_count, games_played, wins, draws FROM (
+       SELECT g.public_id, g.title, u.telegram_id, m.rating, m.games_played, m.wins, m.draws, m.last_seen_at, g.id AS gid,
+              ROW_NUMBER() OVER (PARTITION BY m.group_id
+                                 ORDER BY m.rating DESC, m.wins DESC, m.joined_at, m.user_id)::int AS rank,
+              COUNT(*) OVER (PARTITION BY m.group_id)::int AS member_count
+         FROM group_members m
+         JOIN groups g ON g.id = m.group_id
+         JOIN users u ON u.id = m.user_id
+        WHERE m.is_active
+     ) ranked
+     WHERE telegram_id = $1
+     ORDER BY rating DESC, last_seen_at DESC, gid`,
+    [telegramId],
+  );
+  return rows.map((r) => ({
+    publicId: r.public_id,
+    title: r.title,
+    rating: r.rating,
+    rank: r.rank,
+    memberCount: r.member_count,
+    gamesPlayed: r.games_played,
+    wins: r.wins,
+    draws: r.draws,
+  }));
+}
+
 export interface ProfileRows {
   user: UserRow;
   group: GroupRow;
@@ -188,7 +222,7 @@ export async function loadProfile(
   const { rows } = await db.query(
     `SELECT u.id AS u_id, u.telegram_id, u.first_name, u.last_name, u.username, u.photo_url,
             g.id AS g_id, g.public_id, g.telegram_chat_id, g.title, g.season_id,
-            m.rating, m.xp, m.balance
+            m.rating, m.xp
        FROM group_members m
        JOIN users u ON u.id = m.user_id
        JOIN groups g ON g.id = m.group_id

@@ -5,11 +5,13 @@ import type { LobbyUser } from '../lobby/room.js';
 import {
   deactivateMember,
   findGroupByPublicId,
+  listGroups,
   loadProfile,
   loadStanding,
   upsertMember,
   upsertUser,
   type GroupRow,
+  type GroupStanding,
   type MemberRow,
   type Standing,
   type UserRow,
@@ -57,6 +59,14 @@ export interface Profile {
   };
   group: { publicId: string; title: string; memberCount: number };
   member: { rating: number; rank: number; gamesPlayed: number; wins: number; draws: number };
+}
+
+/** What the Mini App shows when it is opened outside a group. */
+export interface Hub {
+  user: { firstName: string; lastName: string | null; username: string | null; photoUrl: string | null };
+  /** Mean rating over the groups where the user has played; null before the first game. */
+  averageRating: number | null;
+  groups: GroupStanding[];
 }
 
 export interface SocketIdentity {
@@ -115,9 +125,10 @@ export class AuthService {
 
   /**
    * Exchange Mini App initData for a session token.
-   * The room comes from the signed start_param; membership is checked with Telegram.
+   * The room comes from the signed start_param, or from `room` when the user picks a group
+   * inside the app; membership is checked with Telegram either way.
    */
-  async authenticate(rawInitData: string): Promise<AuthResult> {
+  async authenticate(rawInitData: string, room?: string): Promise<AuthResult> {
     const d = this.deps;
     const now = this.now();
 
@@ -134,10 +145,11 @@ export class AuthService {
       throw err;
     }
 
-    if (!init.startParam) throw new AuthError('no_room');
-    if (!PUBLIC_ID_RE.test(init.startParam)) throw new AuthError('unknown_room');
+    const publicId = room ?? init.startParam;
+    if (!publicId) throw new AuthError('no_room');
+    if (!PUBLIC_ID_RE.test(publicId)) throw new AuthError('unknown_room');
 
-    const group = await findGroupByPublicId(d.pool, init.startParam);
+    const group = await findGroupByPublicId(d.pool, publicId);
     if (!group) throw new AuthError('unknown_room');
 
     let info;
@@ -159,6 +171,32 @@ export class AuthService {
     const token = signSession({ uid: user.id, gid: group.id, iat: now, exp }, d.sessionSecret);
     const standing = await loadStanding(d.pool, group.id, user.id);
     return { token, expiresAt: exp, profile: toProfile(user, group, member, standing) };
+  }
+
+  /**
+   * Personal page for a Mini App opened outside a group: the groups the user has played in.
+   * Needs only valid initData; it reads, never writes, and exposes only the caller's own data.
+   */
+  async hub(rawInitData: string): Promise<Hub> {
+    let init;
+    try {
+      init = validateInitData(rawInitData, this.deps.botToken, {
+        maxAgeSec: this.deps.initDataMaxAgeSec,
+        nowSec: this.now(),
+      });
+    } catch (err) {
+      if (err instanceof InitDataError) {
+        throw new AuthError(err.code === 'expired' ? 'init_data_expired' : 'invalid_init_data');
+      }
+      throw err;
+    }
+    const { firstName, lastName, username, photoUrl } = init.user;
+    const groups = await listGroups(this.deps.pool, init.user.id);
+    const played = groups.filter((g) => g.gamesPlayed > 0);
+    const averageRating = played.length
+      ? Math.round(played.reduce((sum, g) => sum + g.rating, 0) / played.length)
+      : null;
+    return { user: { firstName, lastName, username, photoUrl }, averageRating, groups };
   }
 
   /** Validate a bearer token and return its claims. */
@@ -202,6 +240,8 @@ export class AuthService {
         lastName: rows.user.lastName,
         username: rows.user.username,
         photoUrl: rows.user.photoUrl,
+        tag: info.tag,
+        isAdmin: info.isAdmin,
       },
     };
   }

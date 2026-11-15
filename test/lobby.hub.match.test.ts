@@ -9,6 +9,8 @@ const user = (userId: number): LobbyUser => ({
   lastName: null,
   username: null,
   photoUrl: null,
+  tag: null,
+  isAdmin: false,
 });
 
 describe('LobbyHub match integration points', () => {

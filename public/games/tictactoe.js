@@ -1,6 +1,8 @@
 // Tic-tac-toe board. Game modules export `render(host, ctx)`; the shell owns turn, timer and result.
 // ctx: { view, canAct, send(action) }
 
+import { t } from '../i18n.js';
+
 const LINES = [
   [0, 1, 2], [3, 4, 5], [6, 7, 8],
   [0, 3, 6], [1, 4, 7], [2, 5, 8],
@@ -22,7 +24,7 @@ export function render(host, { view, canAct, send }) {
     btn.className = 'ttt-cell';
     if (line?.includes(cell)) btn.classList.add('win');
     btn.textContent = mark ?? '';
-    btn.setAttribute('aria-label', `Клетка ${cell + 1}${mark ? `: ${mark}` : ''}`);
+    btn.setAttribute('aria-label', `${t('ttt.cell', { n: cell + 1 })}${mark ? `: ${mark}` : ''}`);
     btn.disabled = !canAct || mark !== null;
     btn.addEventListener('click', () => send({ type: 'place', cell }));
     grid.append(btn);
@@ -30,7 +32,7 @@ export function render(host, { view, canAct, send }) {
 
   const note = document.createElement('div');
   note.className = 'muted small center';
-  note.textContent = view.yourMark ? `Вы играете за ${view.yourMark}` : '';
+  note.textContent = view.yourMark ? t('ttt.youPlay', { mark: view.yourMark }) : '';
 
   host.replaceChildren(grid, note);
 }

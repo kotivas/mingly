@@ -1,14 +1,16 @@
-/* Platform shell. Colors follow the Telegram theme when it provides them; the accent is ours. */
+/* Platform shell. One fixed light theme and one fixed dark theme; Telegram's theme is not used. */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
-  --ground: var(--tg-theme-secondary-bg-color, #f2f2f7);
-  --surface: var(--tg-theme-bg-color, #ffffff);
-  --ink: var(--tg-theme-text-color, #000000);
-  --hint: var(--tg-theme-hint-color, #6d6d72);
-  --line: var(--tg-theme-section-separator-color, rgba(60, 60, 67, 0.16));
-  --danger: var(--tg-theme-destructive-text-color, #d70015);
+  --ground: #f2f2f7;
+  --surface: #ffffff;
+  --ink: #000000;
+  --hint: #6d6d72;
+  --line: rgba(60, 60, 67, 0.16);
+  --fill: rgba(118, 118, 128, 0.12);
+  --thumb: #ffffff;
+  --danger: #d70015;
 
   --accent: #e11d48;
   --on-accent: #ffffff;
@@ -16,38 +18,37 @@
   --accent-tint: rgba(225, 29, 72, 0.1);
   --ready: #1d7f3c;
 
+  /* Floating layer (tab bar): translucent glass over the content. */
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-line: rgba(60, 60, 67, 0.14);
+  --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.16);
+
   /* Tonal avatar colors, driven by a per-user hue. */
   --av-bg: 62% 90%;
   --av-ink: 50% 28%;
 
   --radius: 12px;
+  --spring: cubic-bezier(0.32, 1.28, 0.5, 1);
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-scheme='light']) {
-    --ground: var(--tg-theme-secondary-bg-color, #000000);
-    --surface: var(--tg-theme-bg-color, #1c1c1e);
-    --ink: var(--tg-theme-text-color, #ffffff);
-    --hint: var(--tg-theme-hint-color, #98989f);
-    --line: var(--tg-theme-section-separator-color, rgba(84, 84, 88, 0.55));
-    --accent-text: #fb7185;
-    --accent-tint: rgba(251, 113, 133, 0.16);
-    --ready: #30d158;
-    --av-bg: 38% 26%;
-    --av-ink: 70% 82%;
-  }
-}
+:root[data-theme='dark'] {
+  color-scheme: dark;
 
-:root[data-scheme='dark'] {
-  --ground: var(--tg-theme-secondary-bg-color, #000000);
-  --surface: var(--tg-theme-bg-color, #1c1c1e);
-  --ink: var(--tg-theme-text-color, #ffffff);
-  --hint: var(--tg-theme-hint-color, #98989f);
-  --line: var(--tg-theme-section-separator-color, rgba(84, 84, 88, 0.55));
+  --ground: #000000;
+  --surface: #1c1c1e;
+  --ink: #ffffff;
+  --hint: #98989f;
+  --line: rgba(84, 84, 88, 0.55);
+  --fill: rgba(118, 118, 128, 0.24);
+  --thumb: #636366;
+  --danger: #ff453a;
   --accent-text: #fb7185;
   --accent-tint: rgba(251, 113, 133, 0.16);
   --ready: #30d158;
+  --glass: rgba(34, 34, 36, 0.72);
+  --glass-line: rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
   --av-bg: 38% 26%;
   --av-ink: 70% 82%;
 }
@@ -74,7 +75,7 @@ p {
 .screen {
   max-width: 560px;
   margin: 0 auto;
-  padding: 20px 16px calc(104px + env(safe-area-inset-bottom));
+  padding: 20px 16px calc(176px + env(safe-area-inset-bottom));
 }
 
 .muted {
@@ -190,6 +191,10 @@ p {
   border-top: 0.5px solid var(--line);
 }
 
+.list.groups > li + li::before {
+  left: 80px;
+}
+
 .list.leaders > li + li::before {
   left: 96px;
 }
@@ -211,9 +216,15 @@ p {
   overflow-wrap: anywhere;
 }
 
-.row-title .muted {
-  margin-left: 4px;
+.row-title .note {
+  margin-left: 6px;
   font-size: 15px;
+  color: var(--hint);
+}
+
+.row-title .note.admin {
+  color: var(--ready);
+  font-weight: 600;
 }
 
 .row-sub {
@@ -366,27 +377,230 @@ button.secondary.danger {
   border-color: var(--danger);
 }
 
+/* Floating layer ------------------------------------------------------ */
+
+/* The Ready button floats above the tab bar. */
 .bar {
   position: fixed;
   right: 0;
-  bottom: 0;
+  bottom: calc(90px + env(safe-area-inset-bottom));
   left: 0;
-  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: var(--ground);
-  border-top: 0.5px solid var(--line);
+  z-index: 9;
+  padding: 0 16px;
+  pointer-events: none;
 }
 
-@supports (backdrop-filter: blur(1px)) {
-  .bar {
-    background: color-mix(in srgb, var(--ground) 80%, transparent);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-  }
+.bar button.tint {
+  /* Opaque, so the list does not show through the floating button. */
+  background: linear-gradient(var(--accent-tint), var(--accent-tint)), var(--surface);
 }
 
 .bar button {
   max-width: 528px;
   margin: 0 auto;
+  pointer-events: auto;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.tabbar {
+  position: fixed;
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 10;
+  display: flex;
+  width: min(calc(100% - 24px), 420px);
+  padding: 6px;
+  border: 0.5px solid var(--glass-line);
+  border-radius: 36px;
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+
+.tab-indicator {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  border-radius: 30px;
+  background: var(--accent-tint);
+  will-change: transform, width;
+}
+
+.tab {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: auto;
+  min-height: 58px;
+  padding: 6px 4px;
+  border-radius: 30px;
+  background: none;
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: 600;
+  transition: color 0.25s ease, transform 0.2s var(--spring);
+}
+
+.tab.active {
+  color: var(--accent-text);
+}
+
+.tab:active:not(:disabled) {
+  transform: scale(0.93);
+  opacity: 1;
+}
+
+.tab span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .tabbar {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Rows that open something --------------------------------------------- */
+
+.list > li.tappable {
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.list > li.tappable:active {
+  background: var(--fill);
+}
+
+.list > li.tappable:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+}
+
+.list > li > .icon {
+  flex: none;
+  margin-left: -4px;
+  color: var(--hint);
+  opacity: 0.7;
+}
+
+/* Group profile row ------------------------------------------------------ */
+
+.me-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.me-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.me-name {
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.me-right {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.figure.sm {
+  font-size: 30px;
+  line-height: 32px;
+}
+
+.figure.empty {
+  color: var(--hint);
+}
+
+/* Settings ------------------------------------------------------------ */
+
+.list.settings > li {
+  min-height: 60px;
+}
+
+.list.settings > li + li::before {
+  left: 58px;
+}
+
+.icon-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.seg {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  flex: none;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--fill);
+}
+
+.seg-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / var(--n));
+  border-radius: 8px;
+  background: var(--thumb);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+  transform: translateX(calc(var(--i) * 100%));
+  transition: transform 0.45s var(--spring);
+}
+
+.seg-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.seg-btn[aria-checked='true'] {
+  font-weight: 600;
 }
 
 /* Messages ----------------------------------------------------------- */
@@ -427,7 +641,10 @@ button.secondary.danger {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button {
+  button,
+  .tab,
+  .seg-thumb,
+  .list > li.tappable {
     transition: none;
   }
 }

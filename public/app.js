@@ -1,5 +1,9 @@
-// Mini App client: authenticate via Telegram initData, then lobby and matches over WebSocket.
+// Mini App client. Three tabs: profile (outside any group), the open group's room, and settings.
 // All dynamic text goes through textContent; names and titles are user-controlled.
+
+import { t, initLang, setLang, getLang } from './i18n.js';
+import { icon } from './icons.js';
+import * as haptic from './haptics.js';
 
 // Client renderers per game id. Each exports render(host, ctx), see games/tictactoe.js.
 import * as tictactoe from './games/tictactoe.js';
@@ -7,48 +11,52 @@ import * as blackjack from './games/blackjack.js';
 
 const GAMES = { tictactoe, blackjack };
 
-// Game-specific error codes shown to the player; unknown codes are ignored.
-const ACTION_ERRORS = {
-  not_your_turn: 'Сейчас не ваш ход.',
-  cell_taken: 'Клетка занята.',
-  match_finished: 'Матч уже закончен.',
-  match_aborted: 'Матч отменён.',
-  no_match: 'Матч не идёт.',
-};
-
 const tg = window.Telegram?.WebApp;
 const root = document.getElementById('app');
-
-const AUTH_ERRORS = {
-  invalid_init_data: 'Не удалось проверить данные Telegram. Откройте приложение заново.',
-  init_data_expired: 'Сессия устарела. Закройте приложение и откройте заново.',
-  no_room: 'Откройте приложение по кнопке в группе.',
-  unknown_room: 'Комната не найдена. Напишите /start в группе.',
-  not_a_member: 'Вы не участник этой группы.',
-  room_unavailable: 'Не удалось проверить группу. Попробуйте позже.',
-};
 
 // WebSocket close codes, see src/server/ws.ts.
 const WS = { invalidSession: 4401, notAMember: 4403, rateLimited: 4429 };
 
+// Page background per theme, mirrored in app.css; used for the Telegram header and bottom bar.
+const THEME_COLORS = { light: '#f2f2f7', dark: '#000000' };
+const THEME_KEY = 'mingly.theme';
+
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Spring-like ease with a small overshoot, and a plain decelerating ease for fades.
+const SPRING = 'cubic-bezier(0.32, 1.28, 0.5, 1)';
+const EASE_OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+
+// --- State ---------------------------------------------------------------
+
+let hub = null; // personal data for the profile tab
+let tab = 'profile';
+let group = null; // { publicId, title } once a room is opened
+let openToken = 0; // invalidates an open that was superseded by another one
+
 let session = null;
-let profile = null;
+let profile = null; // the user's profile in the open group
+let leaders = null;
 let me = null;
 let lobby = null;
 let match = null;
-// Match id whose result screen the player already closed.
-let dismissedMatchId = null;
-// Server clock minus local clock, from the last `match` message.
-let clockSkew = 0;
+let dismissedMatchId = null; // match whose result screen the player closed
+let clockSkew = 0; // server clock minus local clock
 let confirmResign = false;
+let wasMyTurn = false;
 let toastTimer = null;
 const names = new Map();
 let socket = null;
 let retry = 0;
 let reconnectTimer = null;
 let relogins = 0;
+let ratingShown = null;
+let ratingAnimation = 0;
 
-const ui = {};
+const ui = {}; // shell elements
+const g = {}; // elements of the open group's room
+const scrolls = { profile: 0, group: 0, settings: 0 };
+
+// --- Helpers -------------------------------------------------------------
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -57,33 +65,11 @@ function el(tag, text, className) {
   return node;
 }
 
-/** Russian plural form for `n`: forms = [one, few, many]. */
-function plural(n, forms) {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return forms[0];
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return forms[1];
-  return forms[2];
+function fullName(user) {
+  return [user.firstName, user.lastName].filter(Boolean).join(' ') || `#${user.id ?? user.userId}`;
 }
 
-function showFatal(message, title = 'Не получилось войти', canRetry = false) {
-  const box = el('div', undefined, 'state');
-  box.append(el('h1', title), el('p', message));
-  if (canRetry) {
-    const again = el('button', 'Повторить');
-    again.addEventListener('click', () => location.reload());
-    box.append(again);
-  }
-  root.replaceChildren(box);
-}
-
-// Light or dark follows Telegram; the CSS also reacts to the system setting outside Telegram.
-function applyScheme() {
-  const dark = tg?.colorScheme ? tg.colorScheme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-  document.documentElement.dataset.scheme = dark ? 'dark' : 'light';
-}
-
-// --- Avatars and rows --------------------------------------------------
+const nameOf = (userId) => names.get(userId) ?? `#${userId}`;
 
 function initial(name) {
   return (Array.from(name.trim())[0] ?? '?').toUpperCase();
@@ -114,144 +100,558 @@ function avatar({ key, name, photoUrl }, size = '') {
   return node;
 }
 
-function row({ lead, title, titleNote, sub, end, endClass, className }) {
+/**
+ * One list row. `notes` are quiet labels after the title; `onClick` makes the row a button.
+ */
+function row({ lead = [], title, notes = [], sub, end, endClass, className, onClick, chevron }) {
   const li = el('li', undefined, className);
   const main = el('div', undefined, 'row-main');
   const titleNode = el('div', title, 'row-title');
-  if (titleNote) titleNode.append(el('span', titleNote, 'muted'));
+  for (const n of notes) titleNode.append(el('span', n.text, n.className ?? 'note'));
   main.append(titleNode);
   if (sub) main.append(el('div', sub, 'row-sub'));
   li.append(...lead, main);
   if (end !== undefined) li.append(el('div', end, `row-end ${endClass ?? ''}`.trim()));
+  if (chevron) li.append(icon('chevron-right', 18));
+  if (onClick) {
+    li.classList.add('tappable');
+    li.tabIndex = 0;
+    li.setAttribute('role', 'button');
+    li.addEventListener('click', onClick);
+    li.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        onClick();
+      }
+    });
+  }
   return li;
 }
 
-// --- Layout --------------------------------------------------------------
+/** Fade a freshly shown element in, with a small lift; skipped for reduced motion. */
+function enter(node, { from = 'up' } = {}) {
+  if (reduceMotion()) return;
+  const start = from === 'scale' ? 'scale(0.97)' : `translateY(${from === 'up' ? 10 : 0}px)`;
+  node.animate([{ opacity: 0, transform: start }, { opacity: 1, transform: 'none' }], {
+    duration: 320,
+    easing: EASE_OUT,
+  });
+}
 
-function buildUi() {
-  ui.head = el('header', undefined, 'head');
-  ui.groupTitle = el('h1');
-  ui.groupSub = el('p', '', 'muted');
-  ui.me = el('section', undefined, 'group profile');
+function showFatal(message, title, canRetry = false) {
+  const box = stateBox(message, title, canRetry ? () => location.reload() : null);
+  root.replaceChildren(box);
+}
 
-  ui.roomTitle = el('h2', 'Комната', 'sect');
-  ui.list = el('ul', undefined, 'list players');
-  ui.status = el('p', 'Подключаемся…', 'foot status');
+function stateBox(message, title, onRetry) {
+  const box = el('div', undefined, 'state');
+  box.append(el('h1', title), el('p', message));
+  if (onRetry) {
+    const again = el('button', t('net.retry'));
+    again.addEventListener('click', onRetry);
+    box.append(again);
+  }
+  return box;
+}
 
-  ui.boardTitle = el('h2', 'Рейтинг группы', 'sect');
-  ui.boardTitle.hidden = true;
-  ui.leaders = el('ol', undefined, 'list leaders');
+// --- Themes and language ---------------------------------------------------
 
-  ui.lobby = el('div', undefined, 'screen');
-  ui.lobby.append(ui.head, ui.me, ui.roomTitle, ui.list, ui.status, ui.boardTitle, ui.leaders);
+function storedTheme() {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    return v === 'light' || v === 'dark' ? v : null;
+  } catch {
+    return null;
+  }
+}
 
-  ui.button = el('button', 'Готов');
+function currentTheme() {
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+}
+
+function applyTheme(theme, save = false) {
+  document.documentElement.dataset.theme = theme;
+  if (save) {
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // Without storage the choice lasts until the app closes.
+    }
+  }
+  // Fixed colors for the Telegram chrome, so it never shows Telegram's own theme.
+  try {
+    tg?.setHeaderColor?.(THEME_COLORS[theme]);
+    tg?.setBackgroundColor?.(THEME_COLORS[theme]);
+    tg?.setBottomBarColor?.(THEME_COLORS[theme]);
+  } catch {
+    // Older clients do not support these calls.
+  }
+}
+
+// --- Segmented control -----------------------------------------------------
+
+function segmented(options, value, onChange) {
+  const box = el('div', undefined, 'seg');
+  box.setAttribute('role', 'radiogroup');
+  box.style.setProperty('--n', String(options.length));
+  box.style.setProperty('--i', String(Math.max(0, options.findIndex((o) => o.value === value))));
+  box.append(el('span', undefined, 'seg-thumb'));
+  options.forEach((o, i) => {
+    const btn = el('button', undefined, 'seg-btn');
+    btn.type = 'button';
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-checked', String(o.value === value));
+    if (o.icon) btn.append(icon(o.icon, 16));
+    btn.append(el('span', o.label));
+    btn.addEventListener('click', () => {
+      if (box.style.getPropertyValue('--i') === String(i)) return;
+      box.style.setProperty('--i', String(i));
+      box.querySelectorAll('.seg-btn').forEach((b, j) => b.setAttribute('aria-checked', String(j === i)));
+      haptic.select();
+      onChange(o.value);
+    });
+    box.append(btn);
+  });
+  return box;
+}
+
+// --- Shell: views and the floating tab bar ---------------------------------
+
+const TAB_ICONS = { profile: 'user-round', group: 'users-round', settings: 'settings' };
+
+function tabOrder() {
+  return group ? ['profile', 'group', 'settings'] : ['profile', 'settings'];
+}
+
+function buildShell() {
+  ui.views = {
+    profile: el('section', undefined, 'view'),
+    group: el('section', undefined, 'view'),
+    settings: el('section', undefined, 'view'),
+  };
+  ui.views.group.hidden = true;
+  ui.views.settings.hidden = true;
+
+  ui.button = el('button', t('lobby.ready'));
   ui.button.disabled = true;
   ui.button.addEventListener('click', onReadyClick);
   ui.bar = el('div', undefined, 'bar');
+  ui.bar.hidden = true;
   ui.bar.append(ui.button);
 
-  ui.turn = el('div', '', 'turn');
-  ui.timer = el('div', '', 'timer muted');
-  ui.board = el('div', undefined, 'board');
-  ui.toast = el('div', '', 'toast');
-  ui.result = el('div', '', 'result');
-  ui.ratingChange = el('div', '', 'rating-change');
-  ui.resign = el('button', 'Сдаться', 'secondary');
-  ui.resign.addEventListener('click', onResignClick);
-  ui.back = el('button', 'В лобби');
-  ui.back.addEventListener('click', onBackClick);
-  ui.game = el('div', undefined, 'screen');
-  ui.game.hidden = true;
-  ui.game.append(ui.turn, ui.timer, ui.board, ui.toast, ui.result, ui.ratingChange, ui.resign, ui.back);
+  ui.tabs = el('nav', undefined, 'tabbar');
+  ui.tabs.setAttribute('aria-label', 'Mingly');
+  ui.indicator = el('span', undefined, 'tab-indicator');
 
-  root.replaceChildren(ui.lobby, ui.game, ui.bar);
+  root.replaceChildren(ui.views.profile, ui.views.group, ui.views.settings, ui.bar, ui.tabs);
+  renderTabbar();
+  window.addEventListener('resize', () => positionIndicator(false));
 }
 
-function fullName(user) {
-  return [user.firstName, user.lastName].filter(Boolean).join(' ') || `#${user.id ?? user.userId}`;
+function renderTabbar() {
+  const order = tabOrder();
+  ui.tabs.replaceChildren(ui.indicator);
+  for (const name of order) {
+    const btn = el('button', undefined, 'tab');
+    btn.type = 'button';
+    btn.dataset.tab = name;
+    btn.append(icon(TAB_ICONS[name], 24), el('span', t(`tab.${name}`)));
+    btn.addEventListener('click', () => showTab(name));
+    ui.tabs.append(btn);
+  }
+  updateTabState();
+  positionIndicator(false);
 }
 
-function renderHeader() {
-  const { group } = profile;
-  const members = `${group.memberCount} ${plural(group.memberCount, ['участник', 'участника', 'участников'])}`;
-  const online = lobby ? lobby.players.filter((p) => p.online).length : 0;
-  ui.groupTitle.textContent = group.title;
-  ui.groupSub.textContent = online > 0 ? `${members}, ${online} в сети` : members;
-  const text = el('div');
-  text.append(ui.groupTitle, ui.groupSub);
-  ui.head.replaceChildren(avatar({ key: group.title, name: group.title }, 'tile'), text);
+function updateTabState() {
+  for (const btn of ui.tabs.querySelectorAll('.tab')) {
+    const on = btn.dataset.tab === tab;
+    btn.classList.toggle('active', on);
+    if (on) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  }
 }
 
-function placeText(p) {
-  if (p.group.memberCount < 2) return 'Пока в рейтинге один';
-  return `${p.member.rank}-е место из ${p.group.memberCount}`;
+function positionIndicator(animate) {
+  const active = ui.tabs.querySelector('.tab.active');
+  if (!active) return;
+  const style = ui.indicator.style;
+  style.transition = animate && !reduceMotion() ? `transform 0.5s ${SPRING}, width 0.5s ${SPRING}` : 'none';
+  style.width = `${active.offsetWidth}px`;
+  style.transform = `translateX(${active.offsetLeft}px)`;
+}
+
+function showTab(next, { silent = false } = {}) {
+  if (next === tab || !ui.views[next]) return;
+  const order = tabOrder();
+  const direction = order.indexOf(next) >= order.indexOf(tab) ? 1 : -1;
+  scrolls[tab] = window.scrollY;
+  ui.views[tab].hidden = true;
+  tab = next;
+  const view = ui.views[next];
+  view.hidden = false;
+  window.scrollTo(0, scrolls[next] ?? 0);
+  if (!reduceMotion()) {
+    view.animate(
+      [
+        { opacity: 0, transform: `translateX(${direction * 28}px)` },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 380, easing: EASE_OUT },
+    );
+  }
+  updateTabState();
+  positionIndicator(true);
+  updateBar();
+  if (!silent) haptic.select();
+  if (next === 'profile') loadHub();
+}
+
+function updateBar() {
+  const inLobby = tab === 'group' && g.lobby && !g.lobby.hidden;
+  ui.bar.hidden = !inLobby;
+}
+
+// --- Profile tab ---------------------------------------------------------
+
+async function loadHub() {
+  let res;
+  try {
+    res = await fetch('/api/hub', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ initData: tg.initData }),
+    });
+  } catch {
+    return { error: 'network' };
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) return { error: body.error ?? 'unknown' };
+  hub = body;
+  renderHub();
+  return { ok: true };
+}
+
+function placeText(rank, total) {
+  return total < 2 ? t('group.alone') : t('group.place', { rank, total });
 }
 
 function recordText(m) {
-  if (m.gamesPlayed === 0) return 'Ещё не играли';
-  const wins = `${m.wins} ${plural(m.wins, ['победа', 'победы', 'побед'])}`;
-  const games = m.gamesPlayed % 10 === 1 && m.gamesPlayed % 100 !== 11 ? 'игре' : 'играх';
-  return `${wins} в ${m.gamesPlayed} ${games}`;
+  if (m.gamesPlayed === 0) return t('record.none');
+  return t('record.summary', {
+    wins: t('record.wins', { n: m.wins }),
+    games: t('record.games', { n: m.gamesPlayed }),
+    n: m.gamesPlayed,
+  });
 }
 
-// The rating figure counts to its new value when the lobby is on screen after a match.
-let ratingShown = null;
-let ratingAnimation = 0;
-
-function syncRatingFigure() {
-  const target = profile.member.rating;
-  if (ratingShown === null || ratingShown === target || !ui.ratingFigure) {
-    ratingShown = target;
-    if (ui.ratingFigure) ui.ratingFigure.textContent = String(target);
-    return;
-  }
-  const from = ratingShown;
-  ratingShown = target;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    ui.ratingFigure.textContent = String(target);
-    return;
-  }
-  const started = performance.now();
-  const frame = (now) => {
-    const t = Math.min(1, (now - started) / 700);
-    const eased = 1 - (1 - t) ** 3;
-    ui.ratingFigure.textContent = String(Math.round(from + (target - from) * eased));
-    if (t < 1) ratingAnimation = requestAnimationFrame(frame);
-  };
-  cancelAnimationFrame(ratingAnimation);
-  ratingAnimation = requestAnimationFrame(frame);
-}
-
-function renderProfile() {
-  const { user, member } = profile;
+function renderHub() {
+  const view = ui.views.profile;
+  if (!hub) return;
+  const { user, groups, averageRating } = hub;
   const name = fullName(user);
 
   const who = el('div');
   who.append(el('div', name, 'profile-name'));
   if (user.username) who.append(el('div', `@${user.username}`, 'muted'));
   const top = el('div', undefined, 'profile-top');
-  top.append(avatar({ key: user.id, name, photoUrl: user.photoUrl }, 'lg'), who);
+  top.append(avatar({ key: user.username ?? name, name, photoUrl: user.photoUrl }, 'lg'), who);
 
-  ui.ratingFigure = el('span', String(ratingShown ?? member.rating), 'figure');
   const rating = el('div');
-  rating.append(ui.ratingFigure, el('span', 'рейтинг в группе', 'muted'));
-  const standing = el('div', undefined, 'standing');
-  standing.append(el('strong', placeText(profile)), el('span', recordText(member)));
+  rating.append(
+    el('span', averageRating === null ? '–' : String(averageRating), `figure${averageRating === null ? ' empty' : ''}`),
+    el('span', averageRating === null ? t('profile.average.empty') : t('profile.average'), 'muted'),
+  );
   const stats = el('div', undefined, 'profile-stats');
-  stats.append(rating, standing);
+  stats.append(rating);
+  if (groups.length > 0) {
+    const count = el('div', undefined, 'standing');
+    count.append(el('strong', t('profile.groupCount', { n: groups.length })));
+    stats.append(count);
+  }
+  const card = el('section', undefined, 'group profile');
+  card.append(top, stats);
 
-  ui.me.replaceChildren(top, stats);
+  const screen = el('div', undefined, 'screen');
+  screen.append(card);
+
+  if (groups.length === 0) {
+    screen.append(el('p', t('profile.empty'), 'foot'));
+  } else {
+    screen.append(el('h2', t('profile.groups'), 'sect'));
+    const list = el('ul', undefined, 'list groups');
+    for (const item of groups) {
+      list.append(
+        row({
+          lead: [avatar({ key: item.title, name: item.title }, 'tile')],
+          title: item.title,
+          sub: item.gamesPlayed === 0 ? t('record.none') : placeText(item.rank, item.memberCount),
+          end: String(item.rating),
+          endClass: 'score',
+          chevron: true,
+          className: group?.publicId === item.publicId ? 'current' : '',
+          onClick: () => {
+            haptic.tap();
+            openGroup(item.publicId, item.title);
+          },
+        }),
+      );
+    }
+    screen.append(list, el('p', t('profile.hint'), 'foot'));
+  }
+  view.replaceChildren(screen);
+}
+
+// --- Settings tab --------------------------------------------------------
+
+function renderSettings() {
+  const screen = el('div', undefined, 'screen');
+  const head = el('header', undefined, 'head');
+  head.append(el('h1', t('tab.settings')));
+
+  const list = el('ul', undefined, 'list settings');
+  const settingRow = (iconName, label, control) => {
+    const li = el('li');
+    const tile = el('span', undefined, 'icon-tile');
+    tile.append(icon(iconName, 18));
+    li.append(tile, el('div', label, 'row-main'), control);
+    return li;
+  };
+  list.append(
+    settingRow(
+      'sun-moon',
+      t('settings.theme'),
+      segmented(
+        [
+          { value: 'light', label: t('theme.light'), icon: 'sun' },
+          { value: 'dark', label: t('theme.dark'), icon: 'moon' },
+        ],
+        currentTheme(),
+        (value) => applyTheme(value, true),
+      ),
+    ),
+    settingRow(
+      'languages',
+      t('settings.language'),
+      segmented(
+        [
+          { value: 'ru', label: 'Русский' },
+          { value: 'en', label: 'English' },
+        ],
+        getLang(),
+        (value) => {
+          setLang(value);
+          renderLanguage();
+        },
+      ),
+    ),
+  );
+  screen.append(head, list);
+  ui.views.settings.replaceChildren(screen);
+}
+
+/** Redraw everything that carries text after a language change. */
+function renderLanguage() {
+  renderTabbar();
+  renderHub();
+  renderSettings();
+  ui.button.textContent = lobby?.players.find((p) => p.userId === me)?.ready ? t('lobby.notReady') : t('lobby.ready');
+  if (g.lobby) {
+    renderHeader();
+    renderMe();
+    renderLobby();
+    if (leaders) renderLeaderboard(leaders);
+    g.roomTitle.textContent = t('group.room');
+    g.boardTitle.textContent = t('group.leaderboard');
+    if (match) renderGame();
+  }
+}
+
+// --- Group tab: setup ----------------------------------------------------
+
+function buildGroupView() {
+  g.head = el('header', undefined, 'head');
+  g.groupTitle = el('h1');
+  g.groupSub = el('p', '', 'muted');
+  g.me = el('section', undefined, 'group me-row');
+
+  g.roomTitle = el('h2', t('group.room'), 'sect');
+  g.list = el('ul', undefined, 'list players');
+  g.status = el('p', t('lobby.connecting'), 'foot status');
+
+  g.boardTitle = el('h2', t('group.leaderboard'), 'sect');
+  g.boardTitle.hidden = true;
+  g.leaders = el('ol', undefined, 'list leaders');
+
+  g.lobby = el('div', undefined, 'screen');
+  g.lobby.append(g.head, g.me, g.roomTitle, g.list, g.status, g.boardTitle, g.leaders);
+
+  g.turn = el('div', '', 'turn');
+  g.timer = el('div', '', 'timer muted');
+  g.board = el('div', undefined, 'board');
+  g.toast = el('div', '', 'toast');
+  g.result = el('div', '', 'result');
+  g.ratingChange = el('div', '', 'rating-change');
+  g.resign = el('button', t('game.resign'), 'secondary');
+  g.resign.addEventListener('click', onResignClick);
+  g.back = el('button', t('game.back'));
+  g.back.addEventListener('click', onBackClick);
+  g.game = el('div', undefined, 'screen');
+  g.game.hidden = true;
+  g.game.append(g.turn, g.timer, g.board, g.toast, g.result, g.ratingChange, g.resign, g.back);
+
+  ui.views.group.replaceChildren(g.lobby, g.game);
+}
+
+function closeRoom() {
+  clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  const old = socket;
+  socket = null; // the close handler ignores a socket that is no longer current
+  old?.close(1000, 'switch');
+  session = profile = leaders = me = lobby = match = null;
+  dismissedMatchId = null;
+  confirmResign = false;
+  wasMyTurn = false;
+  ratingShown = null;
+  retry = 0;
+  relogins = 0;
+}
+
+async function openGroup(publicId, title = '') {
+  if (group?.publicId === publicId && session) {
+    showTab('group', { silent: true });
+    return;
+  }
+  const token = ++openToken;
+  closeRoom();
+  const isNew = group === null;
+  group = { publicId, title };
+  if (isNew) renderTabbar();
+  g.lobby = null;
+  ui.views.group.replaceChildren(el('div', undefined, 'screen skeleton-screen'));
+  ui.views.group.firstChild.append(el('div', undefined, 'skeleton'));
+  showTab('group', { silent: true });
+  updateBar();
+  if (isNew) enter(ui.tabs.querySelector('[data-tab="group"]'), { from: 'scale' });
+
+  const res = await login(publicId);
+  if (token !== openToken) return;
+  if (res.error) {
+    const offline = res.error === 'network';
+    const retryable = offline || res.error === 'room_unavailable';
+    ui.views.group.replaceChildren(
+      stateBox(
+        offline ? t('net.offline') : t(`auth.${res.error}`),
+        offline ? t('net.offlineTitle') : t('auth.title'),
+        retryable ? () => openGroup(publicId, title) : null,
+      ),
+    );
+    updateBar();
+    haptic.error();
+    return;
+  }
+  buildGroupView();
+  group.title = profile.group.title;
   renderHeader();
+  renderMe();
+  connect();
+  enter(g.lobby);
+}
+
+async function login(room) {
+  let res;
+  try {
+    res = await fetch('/api/auth', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ initData: tg.initData, room }),
+    });
+  } catch {
+    return { error: 'network' };
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) return { error: body.error ?? 'unknown' };
+  session = { token: body.token, expiresAt: body.expiresAt };
+  profile = body.profile;
+  if (g.me) renderMe();
+  return { ok: true };
+}
+
+// --- Group tab: lobby ----------------------------------------------------
+
+function renderHeader() {
+  const { group: info } = profile;
+  const members = t('group.members', { n: info.memberCount });
+  const online = lobby ? lobby.players.filter((p) => p.online).length : 0;
+  g.groupTitle.textContent = info.title;
+  g.groupSub.textContent = online > 0 ? `${members}, ${t('group.online', { n: online })}` : members;
+  const text = el('div');
+  text.append(g.groupTitle, g.groupSub);
+  g.head.replaceChildren(avatar({ key: info.title, name: info.title }, 'tile'), text);
+}
+
+// One compact row: who you are on the left, your rating and place on the right.
+function renderMe() {
+  if (!profile) return;
+  const { user, member } = profile;
+  const name = fullName(user);
+
+  const who = el('div', undefined, 'me-who');
+  who.append(el('div', name, 'me-name'));
+  if (user.username) who.append(el('div', `@${user.username}`, 'muted small'));
+  const left = el('div', undefined, 'me-left');
+  left.append(avatar({ key: user.id, name, photoUrl: user.photoUrl }), who);
+
+  g.ratingFigure = el('span', String(ratingShown ?? member.rating), 'figure sm');
+  const standing = el('div', undefined, 'me-right');
+  standing.append(
+    g.ratingFigure,
+    el('span', placeText(member.rank, profile.group.memberCount), 'muted small'),
+    el('span', recordText(member), 'muted small'),
+  );
+  g.me.replaceChildren(left, standing);
   if (ratingShown === null) ratingShown = member.rating;
 }
 
+// The rating figure counts to its new value when the lobby is on screen after a match.
+function syncRatingFigure() {
+  const target = profile.member.rating;
+  if (ratingShown === null || ratingShown === target || !g.ratingFigure) {
+    ratingShown = target;
+    if (g.ratingFigure) g.ratingFigure.textContent = String(target);
+    return;
+  }
+  const from = ratingShown;
+  ratingShown = target;
+  if (reduceMotion()) {
+    g.ratingFigure.textContent = String(target);
+    return;
+  }
+  const started = performance.now();
+  const figure = g.ratingFigure;
+  const frame = (now) => {
+    const k = Math.min(1, (now - started) / 700);
+    const eased = 1 - (1 - k) ** 3;
+    figure.textContent = String(Math.round(from + (target - from) * eased));
+    if (k < 1) ratingAnimation = requestAnimationFrame(frame);
+  };
+  cancelAnimationFrame(ratingAnimation);
+  ratingAnimation = requestAnimationFrame(frame);
+}
+
 function render() {
+  if (!g.lobby) return;
   const inGame = match !== null && match.id !== dismissedMatchId;
-  ui.lobby.hidden = inGame;
-  ui.bar.hidden = inGame;
-  ui.game.hidden = !inGame;
-  if (inGame) return renderGame();
+  const wasInGame = !g.game.hidden;
+  g.lobby.hidden = inGame;
+  g.game.hidden = !inGame;
+  updateBar();
+  if (inGame) {
+    if (!wasInGame) enter(g.game, { from: 'scale' });
+    return renderGame();
+  }
+  if (wasInGame) enter(g.lobby, { from: 'scale' });
   renderLobby();
 }
 
@@ -262,31 +662,35 @@ function renderLobby() {
   const mine = lobby.players.find((p) => p.userId === me);
 
   if (lobby.phase === 'playing') {
-    const playing = lobby.match.players.includes(me);
-    ui.status.textContent = playing ? 'Матч идёт.' : 'Матч идёт, вы наблюдаете.';
+    g.status.textContent = lobby.match.players.includes(me) ? t('lobby.matchOn') : t('lobby.spectating');
   } else if (mine?.ready) {
-    ui.status.textContent = `Готовы ${ready.length} из ${online.length}. Ждём остальных…`;
+    g.status.textContent = t('lobby.waiting', { ready: ready.length, online: online.length });
   } else if (online.length < 2) {
-    ui.status.textContent = `Нажмите «Готов» и позовите друзей: игра начнётся от ${lobby.limits.min} игроков.`;
+    g.status.textContent = t('lobby.callFriends', { min: lobby.limits.min });
   } else {
-    ui.status.textContent = `Нажмите «Готов». Игра начнётся от ${lobby.limits.min} игроков.`;
+    g.status.textContent = t('lobby.pressReady', { min: lobby.limits.min });
   }
 
-  ui.list.replaceChildren(
+  g.list.replaceChildren(
     ...lobby.players.map((p) => {
       const name = displayName(p);
       let end = '';
       let endClass = '';
-      if (!p.online) end = 'не в сети';
-      else if (lobby.phase === 'playing') end = p.inMatch ? 'играет' : '';
+      if (!p.online) end = t('group.offline');
+      else if (lobby.phase === 'playing') end = p.inMatch ? t('group.playing') : '';
       else if (p.ready) {
-        end = 'готов';
+        end = t('group.ready');
         endClass = 'ready';
       }
+      const notes = [];
+      if (p.userId === me) notes.push({ text: t('group.you') });
+      // Admins are marked in green, with their custom title when they have one.
+      if (p.isAdmin) notes.push({ text: p.tag || t('group.admin'), className: 'note admin' });
+      else if (p.tag) notes.push({ text: p.tag });
       return row({
         lead: [avatar({ key: p.userId, name, photoUrl: p.photoUrl })],
         title: name,
-        titleNote: p.userId === me ? 'вы' : '',
+        notes,
         end,
         endClass,
         className: p.online ? '' : 'offline',
@@ -294,8 +698,9 @@ function renderLobby() {
     }),
   );
 
-  ui.button.textContent = mine?.ready ? 'Не готов' : 'Готов';
-  ui.button.classList.toggle('tint', Boolean(mine?.ready));
+  const isReady = Boolean(mine?.ready);
+  ui.button.textContent = isReady ? t('lobby.notReady') : t('lobby.ready');
+  ui.button.classList.toggle('tint', isReady);
   ui.button.disabled = !(socket?.readyState === WebSocket.OPEN) || lobby.phase !== 'lobby';
   renderHeader();
   syncRatingFigure();
@@ -305,15 +710,13 @@ function displayName(p) {
   return [p.firstName, p.lastName].filter(Boolean).join(' ') || `#${p.userId}`;
 }
 
-function nameOf(userId) {
-  return names.get(userId) ?? `#${userId}`;
-}
-
 async function api(path) {
   if (!session) return null;
+  const mineToken = session.token;
   try {
-    const res = await fetch(path, { headers: { authorization: `Bearer ${session.token}` } });
-    return res.ok ? await res.json() : null;
+    const res = await fetch(path, { headers: { authorization: `Bearer ${mineToken}` } });
+    // A reply for a group that has been closed meanwhile is dropped.
+    return res.ok && session?.token === mineToken ? await res.json() : null;
   } catch {
     // Not critical: what is on screen simply stays.
     return null;
@@ -322,31 +725,38 @@ async function api(path) {
 
 async function loadLeaderboard() {
   const body = await api('/api/leaderboard');
-  if (body) renderLeaderboard(body.players);
+  if (body) {
+    leaders = body.players;
+    renderLeaderboard(leaders);
+  }
 }
 
 async function refreshProfile() {
   const body = await api('/api/me');
   if (!body) return;
   profile = body;
-  renderProfile();
-  if (!ui.lobby.hidden) syncRatingFigure();
+  renderMe();
+  if (!g.lobby.hidden) syncRatingFigure();
 }
 
 function renderLeaderboard(players) {
-  ui.boardTitle.hidden = players.length === 0;
-  ui.leaders.replaceChildren(
+  g.boardTitle.hidden = players.length === 0;
+  g.leaders.replaceChildren(
     ...players.map((p, i) => {
       const name = displayName(p);
       const sub =
         p.gamesPlayed === 0
-          ? 'Пока без игр'
-          : `${p.wins} ${plural(p.wins, ['победа', 'победы', 'побед'])}, ${p.gamesPlayed} ${plural(p.gamesPlayed, ['игра', 'игры', 'игр'])}`;
+          ? t('record.noGames')
+          : t('record.summary', {
+              wins: t('record.wins', { n: p.wins }),
+              games: t('record.games', { n: p.gamesPlayed }),
+              n: p.gamesPlayed,
+            });
       const mine = p.userId === profile.user.id;
       return row({
         lead: [el('span', String(i + 1), 'rank'), avatar({ key: p.userId, name, photoUrl: p.photoUrl }, 'sm')],
         title: name,
-        titleNote: mine ? 'вы' : '',
+        notes: mine ? [{ text: t('group.you') }] : [],
         sub,
         end: String(p.rating),
         endClass: 'score',
@@ -356,6 +766,8 @@ function renderLeaderboard(players) {
   );
 }
 
+// --- Group tab: match ----------------------------------------------------
+
 // Show the rating change of a finished match at once; the full profile is refreshed after it.
 function applyRatingChange(next) {
   const mine = next.outcome?.ratings?.find((r) => r.userId === me);
@@ -363,16 +775,31 @@ function applyRatingChange(next) {
   profile.member.rating = mine.after;
 }
 
+function finishHaptic(next) {
+  if (next.status === 'aborted') return haptic.warning();
+  const places = next.outcome?.placements ?? [];
+  const mine = places.find((p) => p.userId === me);
+  if (!mine) return;
+  if (places.every((p) => p.place === places[0].place)) return haptic.warning();
+  return mine.place === 1 ? haptic.success() : haptic.error();
+}
+
 function onMatch(next) {
   // Ignore stale or reordered messages for the same match.
   if (match && match.id === next.id && next.version < match.version) return;
-  if (!match || match.id !== next.id) confirmResign = false;
+  const isNew = !match || match.id !== next.id;
+  if (isNew) {
+    confirmResign = false;
+    wasMyTurn = false;
+    if (next.status === 'active' && next.seat !== null) haptic.press();
+  }
   const justFinished = next.status === 'finished' && match?.status !== 'finished';
   match = next;
   if (justFinished) {
     applyRatingChange(next);
     refreshProfile();
     loadLeaderboard();
+    if (next.seat !== null) finishHaptic(next);
   }
   clockSkew = next.serverTime - Date.now();
   showToast('');
@@ -380,9 +807,10 @@ function onMatch(next) {
 }
 
 function showToast(text) {
-  ui.toast.textContent = text ?? '';
+  if (!g.toast) return;
+  g.toast.textContent = text ?? '';
   clearTimeout(toastTimer);
-  if (text) toastTimer = setTimeout(() => (ui.toast.textContent = ''), 2500);
+  if (text) toastTimer = setTimeout(() => (g.toast.textContent = ''), 2500);
 }
 
 function remainingMs() {
@@ -393,71 +821,81 @@ function remainingMs() {
 function renderTimer() {
   const left = remainingMs();
   if (match?.status !== 'active' || left === null) {
-    ui.timer.textContent = '';
+    g.timer.textContent = '';
     return;
   }
-  const sec = Math.max(0, Math.ceil(left / 1000));
-  ui.timer.textContent = `Осталось ${sec} с`;
+  g.timer.textContent = t('game.timeLeft', { sec: Math.max(0, Math.ceil(left / 1000)) });
 }
 
 function resultText() {
-  if (match.status === 'aborted') return 'Матч отменён. Рейтинг не изменился.';
+  if (match.status === 'aborted') return t('result.aborted');
   const places = match.outcome?.placements ?? [];
-  if (places.length > 0 && places.every((p) => p.place === places[0].place)) return 'Ничья';
+  if (places.length > 0 && places.every((p) => p.place === places[0].place)) return t('result.draw');
   const mine = places.find((p) => p.userId === me);
   // With three or more players a loss is a lower place, not a defeat.
-  if (mine && places.length > 2) return mine.place === 1 ? 'Вы победили!' : `Ваше место: ${mine.place} из ${places.length}`;
-  if (mine) return mine.place === 1 ? 'Вы победили!' : 'Вы проиграли';
+  if (mine && places.length > 2) {
+    return mine.place === 1 ? t('result.win') : t('result.place', { place: mine.place, total: places.length });
+  }
+  if (mine) return mine.place === 1 ? t('result.win') : t('result.lose');
   const first = places.find((p) => p.place === 1);
-  return first ? `Победил ${nameOf(first.userId)}` : 'Матч закончен';
+  return first ? t('result.winner', { name: nameOf(first.userId) }) : t('result.over');
 }
 
 function ratingText() {
   const mine = match.outcome?.ratings?.find((r) => r.userId === me);
   if (!mine) return '';
   const delta = mine.after - mine.before;
-  return `Рейтинг ${mine.after} (${delta > 0 ? '+' : ''}${delta})`;
+  return t('result.rating', { rating: mine.after, delta: `${delta > 0 ? '+' : ''}${delta}` });
 }
 
 function renderGame() {
   const isPlayer = match.seat !== null;
   const active = match.status === 'active';
   const myTurn = active && match.turn.active.includes(me);
+  const turnNames = match.turn.active.map(nameOf).join(', ');
 
   if (!active) {
-    ui.turn.textContent = '';
+    g.turn.textContent = '';
   } else if (!isPlayer) {
-    ui.turn.textContent = `Вы наблюдаете. Ходит ${match.turn.active.map(nameOf).join(', ')}`;
+    g.turn.textContent = t('game.watching', { names: turnNames });
   } else {
-    ui.turn.textContent = myTurn ? 'Ваш ход' : `Ходит ${match.turn.active.map(nameOf).join(', ')}`;
+    g.turn.textContent = myTurn ? t('game.yourTurn') : t('game.turnOf', { names: turnNames });
   }
-  ui.turn.classList.toggle('mine', myTurn);
+  g.turn.classList.toggle('mine', myTurn);
+  if (myTurn && !wasMyTurn) haptic.tap();
+  wasMyTurn = myTurn;
   renderTimer();
 
   const game = GAMES[match.gameId];
   if (game) {
-    game.render(ui.board, {
+    game.render(g.board, {
       view: match.view,
       canAct: myTurn && socket?.readyState === WebSocket.OPEN,
-      send: (action) => socket?.send(JSON.stringify({ type: 'action', action })),
+      send: (action) => {
+        haptic.tap();
+        socket?.send(JSON.stringify({ type: 'action', action }));
+      },
       // Ids inside a game view are user ids as strings.
       name: (id) => nameOf(Number(id)),
     });
   } else {
-    ui.board.replaceChildren(el('p', 'Эта игра пока не поддерживается в приложении.', 'muted'));
+    g.board.replaceChildren(el('p', t('game.unsupported'), 'muted'));
   }
 
-  ui.result.textContent = active ? '' : resultText();
-  ui.ratingChange.textContent = active ? '' : ratingText();
-  ui.back.hidden = active;
-  ui.resign.hidden = !(active && isPlayer);
-  ui.resign.textContent = confirmResign ? 'Точно сдаться?' : 'Сдаться';
-  ui.resign.classList.toggle('danger', confirmResign);
+  const wasOver = g.result.textContent !== '';
+  g.result.textContent = active ? '' : resultText();
+  g.ratingChange.textContent = active ? '' : ratingText();
+  if (!active && !wasOver) enter(g.result, { from: 'scale' });
+  g.back.hidden = active;
+  g.resign.hidden = !(active && isPlayer);
+  g.resign.textContent = confirmResign ? t('game.resignConfirm') : t('game.resign');
+  g.resign.classList.toggle('danger', confirmResign);
 }
 
 function onResignClick() {
   if (!confirmResign) {
     confirmResign = true;
+    haptic.warning();
     renderGame();
     // Drop the confirmation if the player does not follow up.
     setTimeout(() => {
@@ -469,52 +907,45 @@ function onResignClick() {
     return;
   }
   confirmResign = false;
+  haptic.press();
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'leave_match' }));
   renderGame();
 }
 
 function onBackClick() {
+  haptic.tap();
   dismissedMatchId = match?.id ?? null;
   render();
 }
 
 setInterval(() => {
-  if (match?.status === 'active' && !ui.game?.hidden) renderTimer();
+  if (match?.status === 'active' && g.game && !g.game.hidden) renderTimer();
 }, 250);
 
 function onReadyClick() {
   const mine = lobby?.players.find((p) => p.userId === me);
   if (!mine || socket?.readyState !== WebSocket.OPEN) return;
+  if (mine.ready) haptic.tap();
+  else haptic.press();
   socket.send(JSON.stringify({ type: 'ready', ready: !mine.ready }));
 }
 
-async function login() {
-  let res;
-  try {
-    res = await fetch('/api/auth', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ initData: tg.initData }),
-    });
-  } catch {
-    return { error: 'network' };
-  }
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) return { error: body.error ?? 'unknown' };
-  session = { token: body.token, expiresAt: body.expiresAt };
-  profile = body.profile;
-  if (ui.me) renderProfile();
-  return { ok: true };
-}
+// --- Connection ----------------------------------------------------------
 
 function scheduleReconnect() {
   if (reconnectTimer) return;
   const delay = Math.min(10_000, 1000 * 2 ** retry++) * (0.5 + Math.random() / 2);
-  ui.status.textContent = 'Переподключение…';
+  g.status.textContent = t('lobby.reconnecting');
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
     connect();
   }, delay);
+}
+
+function groupError(message, title) {
+  ui.views.group.replaceChildren(stateBox(message, title, null));
+  g.lobby = null;
+  updateBar();
 }
 
 function connect() {
@@ -528,6 +959,7 @@ function connect() {
   });
 
   ws.addEventListener('message', (ev) => {
+    if (socket !== ws) return;
     let msg;
     try {
       msg = JSON.parse(ev.data);
@@ -546,7 +978,11 @@ function connect() {
     } else if (msg.type === 'match') {
       onMatch(msg.match);
     } else if (msg.type === 'error') {
-      showToast(ACTION_ERRORS[msg.code]);
+      const text = t(`err.${msg.code}`);
+      if (text !== `err.${msg.code}`) {
+        showToast(text);
+        haptic.error();
+      }
     }
   });
 
@@ -554,14 +990,15 @@ function connect() {
     if (socket !== ws) return;
     ui.button.disabled = true;
 
-    if (ev.code === WS.notAMember) return showFatal(AUTH_ERRORS.not_a_member, 'Нет доступа');
-    if (ev.code === WS.rateLimited) return showFatal('Закройте лишние окна приложения и откройте заново.', 'Слишком много подключений');
+    if (ev.code === WS.notAMember) return groupError(t('auth.not_a_member'), t('ws.denied'));
+    if (ev.code === WS.rateLimited) return groupError(t('ws.tooManyText'), t('ws.tooMany'));
 
     if (ev.code === WS.invalidSession) {
       // Session expired: get a fresh token from initData, but do not loop forever.
-      if (++relogins > 2) return showFatal(AUTH_ERRORS.invalid_init_data);
-      const res = await login();
-      if (res.error && res.error !== 'network') return showFatal(AUTH_ERRORS[res.error] ?? 'Ошибка входа.');
+      if (++relogins > 2) return groupError(t('auth.invalid_init_data'), t('auth.title'));
+      const res = await login(group?.publicId);
+      if (socket !== ws) return;
+      if (res.error && res.error !== 'network') return groupError(t(`auth.${res.error}`), t('auth.title'));
       if (res.error) return scheduleReconnect();
       return connect();
     }
@@ -569,37 +1006,45 @@ function connect() {
   });
 }
 
+// --- Start ---------------------------------------------------------------
+
 async function main() {
-  applyScheme();
+  const stored = storedTheme();
+  applyTheme(stored ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  initLang(tg?.initDataUnsafe?.user?.language_code);
+
   if (!tg || !tg.initData) {
-    showFatal('Откройте приложение из Telegram по кнопке в группе.', 'Откройте из Telegram');
+    showFatal(t('open.text'), t('open.title'));
     return;
   }
   tg.ready();
   tg.expand();
-  tg.onEvent?.('themeChanged', applyScheme);
-  // Match the native grouped-list look: system bars take the page background.
-  try {
-    tg.setHeaderColor?.('secondary_bg_color');
-    tg.setBackgroundColor?.('secondary_bg_color');
-  } catch {
-    // Older clients do not support these calls.
+
+  await loadHubFirst();
+}
+
+// The first hub load decides whether the app can start at all.
+async function loadHubFirst() {
+  buildShell();
+  renderSettings();
+  ui.views.profile.replaceChildren(el('div', undefined, 'screen'));
+  ui.views.profile.firstChild.append(el('div', undefined, 'skeleton'));
+
+  const res = await loadHub();
+  if (res.error) {
+    if (res.error === 'network') showFatal(t('net.offline'), t('net.offlineTitle'), true);
+    else showFatal(t(`auth.${res.error}`), t('auth.title'), res.error === 'room_unavailable');
+    return;
   }
 
-  const res = await login();
-  if (res.error) {
-    if (res.error === 'network') return showFatal('Нет связи с сервером.', 'Нет соединения', true);
-    if (res.error === 'room_unavailable') return showFatal(AUTH_ERRORS.room_unavailable, 'Не получилось войти', true);
-    return showFatal(AUTH_ERRORS[res.error] ?? 'Что-то пошло не так.');
-  }
-  buildUi();
-  renderProfile();
-  connect();
+  const start = tg.initDataUnsafe?.start_param;
+  if (start) await openGroup(start);
 
   // Telegram suspends the page in the background; reconnect as soon as it comes back.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    if (socket && socket.readyState <= WebSocket.OPEN) return;
+    if (tab === 'profile') loadHub();
+    if (!group || !session || (socket && socket.readyState <= WebSocket.OPEN)) return;
     retry = 0;
     clearTimeout(reconnectTimer);
     reconnectTimer = null;

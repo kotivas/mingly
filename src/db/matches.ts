@@ -134,6 +134,9 @@ export async function loadActiveMatches(db: Db): Promise<ActiveMatchRow[]> {
         lastName: p.last_name,
         username: p.username,
         photoUrl: p.photo_url,
+        // Telegram data is refreshed when the player reconnects.
+        tag: null,
+        isAdmin: false,
       })),
   }));
 }

@@ -142,6 +142,71 @@ describe.skipIf(!TEST_DATABASE_URL)('AuthService (postgres)', () => {
     expect(b.profile.member.rating).toBe(1000);
   });
 
+  it('lets the user pick the room explicitly, still checking membership', async () => {
+    const other = await upsertGroup(db.pool, {
+      telegramChatId: -1009999999999,
+      title: 'Work',
+      createdByTelegramId: 1,
+    });
+    const noParam = init({ startParam: null });
+    expect(await codeOf(auth.authenticate(noParam))).toBe('no_room');
+    // Not a member of the picked group: refused.
+    expect(await codeOf(auth.authenticate(noParam, other.group.publicId))).toBe('not_a_member');
+    members.set(-1009999999999, 42, 'member');
+    const res = await auth.authenticate(noParam, other.group.publicId);
+    expect(res.profile.group.title).toBe('Work');
+    expect(await codeOf(auth.authenticate(noParam, 'nope'))).toBe('unknown_room');
+  });
+
+  it('hub: lists groups best rating first, averages only groups with games, writes nothing', async () => {
+    const other = await upsertGroup(db.pool, {
+      telegramChatId: -1009999999999,
+      title: 'Work',
+      createdByTelegramId: 1,
+    });
+    const third = await upsertGroup(db.pool, {
+      telegramChatId: -1008888888888,
+      title: 'Empty',
+      createdByTelegramId: 1,
+    });
+    members.set(-1009999999999, 42, 'member').set(-1008888888888, 42, 'member');
+    await auth.authenticate(init());
+    await auth.authenticate(init({ startParam: other.group.publicId }));
+    await auth.authenticate(init({ startParam: third.group.publicId }));
+    await db.pool.query(
+      'UPDATE group_members SET rating = 1200, games_played = 4, wins = 3 WHERE group_id = (SELECT id FROM groups WHERE public_id = $1)',
+      [publicId],
+    );
+    await db.pool.query(
+      'UPDATE group_members SET rating = 1100, games_played = 2 WHERE group_id = (SELECT id FROM groups WHERE public_id = $1)',
+      [other.group.publicId],
+    );
+    await db.pool.query(
+      'UPDATE group_members SET is_active = false WHERE group_id = (SELECT id FROM groups WHERE public_id = $1)',
+      [third.group.publicId],
+    );
+
+    const before = (await db.pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n;
+    const hub = await auth.hub(init({ startParam: null }));
+    expect(hub.groups.map((g) => [g.title, g.rating, g.rank, g.memberCount])).toEqual([
+      ['Friends', 1200, 1, 1],
+      ['Work', 1100, 1, 1],
+    ]);
+    expect(hub.averageRating).toBe(1150);
+    expect(hub.user.firstName).toBe('Test');
+    expect((await db.pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n).toBe(before);
+  });
+
+  it('hub: a user the platform has never seen gets an empty page', async () => {
+    const hub = await auth.hub(init({ user: { id: 777, first_name: 'New' } }));
+    expect(hub).toMatchObject({ groups: [], averageRating: null });
+    expect((await db.pool.query('SELECT 1 FROM users WHERE telegram_id = 777')).rowCount).toBe(0);
+  });
+
+  it('hub: rejects forged initData', async () => {
+    expect(await codeOf(auth.hub(init({ botToken: '1:other' })))).toBe('invalid_init_data');
+  });
+
   it('rejects users who are not in the group and creates nothing', async () => {
     const code = await codeOf(auth.authenticate(init({ user: { id: 99, first_name: 'Stranger' } })));
     expect(code).toBe('not_a_member');
@@ -189,6 +254,15 @@ describe.skipIf(!TEST_DATABASE_URL)('AuthService (postgres)', () => {
     members.failWith = new Error('Bad Request: chat not found');
     expect(await codeOf(auth.authenticate(init()))).toBe('room_unavailable');
     expect(errors).toHaveLength(1);
+  });
+
+  it('passes the chat tag and admin flag to the socket identity', async () => {
+    members.set(CHAT_ID, 42, 'administrator').setTag(CHAT_ID, 42, 'Boss');
+    const { token } = await auth.authenticate(init());
+    const id = await auth.authorizeSocket(token);
+    expect(id.user).toMatchObject({ tag: 'Boss', isAdmin: true });
+    members.set(CHAT_ID, 42, 'member');
+    expect((await auth.authorizeSocket(token)).user).toMatchObject({ isAdmin: false });
   });
 
   it('serves the profile for a valid session and rejects forged or unknown ones', async () => {

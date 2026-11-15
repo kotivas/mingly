@@ -123,7 +123,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MatchRunner (postgres)', () => {
         languageCode: null,
         photoUrl: null,
       });
-      users.push({ userId: u.id, firstName: u.firstName, lastName: null, username: null, photoUrl: null });
+      users.push({ userId: u.id, firstName: u.firstName, lastName: null, username: null, photoUrl: null, tag: null, isAdmin: false });
     }
     base = { pool: db.pool, groupId: group.id, users, clock: { now: T0 } };
     rt = makeRuntime(base);

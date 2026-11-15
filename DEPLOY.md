@@ -79,7 +79,7 @@ Caddy: put your domain into `deploy/Caddyfile`, copy it to `/etc/caddy/Caddyfile
 ## 5. Telegram
 
 In @BotFather open `/myapps`, select the Mini App and set the Web App URL to `https://<domain>`.
-Add the bot to the group as an administrator; a group admin sends `/start`.
+Add the bot to the group as an administrator; a group admin sends `/room`.
 
 ## Updating by hand
 

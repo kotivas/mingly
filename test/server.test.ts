@@ -68,6 +68,34 @@ describe.skipIf(!TEST_DATABASE_URL)('HTTP API (postgres)', () => {
     expect(me.json()).toEqual(body.profile);
   });
 
+  it('POST /api/hub works without a room and rejects forged data', async () => {
+    await login(buildInitData({ startParam: publicId }));
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/api/hub',
+      payload: { initData: buildInitData({ startParam: null }) },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().groups).toHaveLength(1);
+    expect(ok.json().groups[0]).toMatchObject({ title: 'Friends', publicId, rating: 1000 });
+
+    const forged = await app.inject({
+      method: 'POST',
+      url: '/api/hub',
+      payload: { initData: buildInitData({ botToken: '1:other' }) },
+    });
+    expect(forged.statusCode).toBe(401);
+  });
+
+  it('POST /api/auth accepts an explicit room and still checks membership', async () => {
+    const noParam = buildInitData({ startParam: null });
+    const res = await app.inject({ method: 'POST', url: '/api/auth', payload: { initData: noParam, room: publicId } });
+    expect(res.statusCode).toBe(200);
+    const stranger = buildInitData({ startParam: null, user: { id: 99, first_name: 'S' } });
+    const denied = await app.inject({ method: 'POST', url: '/api/auth', payload: { initData: stranger, room: publicId } });
+    expect(denied.statusCode).toBe(403);
+  });
+
   it('maps auth failures to status codes without leaking details', async () => {
     const cases: Array<[string, number, string]> = [
       [buildInitData({ startParam: publicId, botToken: '1:other' }), 401, 'invalid_init_data'],

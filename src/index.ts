@@ -78,6 +78,13 @@ async function shutdown(): Promise<void> {
 process.on('SIGINT', () => void shutdown());
 process.on('SIGTERM', () => void shutdown());
 
+// Register the command so it shows up in the group's command menu.
+bot.api
+  .setMyCommands([{ command: 'room', description: 'Open the game room' }], {
+    scope: { type: 'all_group_chats' },
+  })
+  .catch((err) => console.error('setMyCommands failed:', err));
+
 try {
   await bot.start({
     allowed_updates: ['message', 'my_chat_member'],
