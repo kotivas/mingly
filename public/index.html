@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Mingly</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        padding: 16px;
+        font: 16px/1.4 system-ui, sans-serif;
+        background: var(--tg-theme-bg-color, Canvas);
+        color: var(--tg-theme-text-color, CanvasText);
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 20px;
+      }
+      .muted {
+        color: var(--tg-theme-hint-color, GrayText);
+      }
+      dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 6px 16px;
+        margin: 16px 0 0;
+      }
+      dd {
+        margin: 0;
+        font-weight: 600;
+      }
+      .error {
+        color: var(--tg-theme-destructive-text-color, #d33);
+      }
+      .small {
+        font-size: 13px;
+      }
+      .status {
+        margin: 16px 0 8px;
+      }
+      .players {
+        list-style: none;
+        margin: 0 0 16px;
+        padding: 0;
+      }
+      .players li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--tg-theme-section-separator-color, #8884);
+      }
+      .players li.offline {
+        opacity: 0.55;
+      }
+      .players li > span:first-child {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .tag {
+        margin-left: auto;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .tag + .tag {
+        margin-left: 0;
+      }
+      button {
+        width: 100%;
+        padding: 12px;
+        border: 0;
+        border-radius: 10px;
+        font: inherit;
+        font-weight: 600;
+        background: var(--tg-theme-button-color, #2481cc);
+        color: var(--tg-theme-button-text-color, #fff);
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      button.secondary {
+        margin-top: 16px;
+        background: transparent;
+        color: var(--tg-theme-text-color, CanvasText);
+        border: 1px solid var(--tg-theme-hint-color, #8886);
+      }
+      button.secondary.danger {
+        color: var(--tg-theme-destructive-text-color, #d33);
+        border-color: var(--tg-theme-destructive-text-color, #d33);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .center {
+        text-align: center;
+      }
+      .turn {
+        margin-top: 16px;
+        font-size: 18px;
+        font-weight: 600;
+        text-align: center;
+      }
+      .turn.mine {
+        color: var(--tg-theme-link-color, #2481cc);
+      }
+      .timer {
+        min-height: 1.4em;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+      .board {
+        margin: 12px 0;
+      }
+      .toast {
+        min-height: 1.4em;
+        text-align: center;
+        font-size: 14px;
+        color: var(--tg-theme-destructive-text-color, #d33);
+      }
+      .result {
+        margin: 8px 0 16px;
+        text-align: center;
+        font-size: 22px;
+        font-weight: 700;
+      }
+      h2 {
+        margin: 24px 0 4px;
+        font-size: 16px;
+      }
+      .leaders {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        counter-reset: rank;
+      }
+      .leaders li {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--tg-theme-section-separator-color, #8884);
+        counter-increment: rank;
+      }
+      .leaders li::before {
+        content: counter(rank);
+        min-width: 1.5em;
+        color: var(--tg-theme-hint-color, GrayText);
+      }
+      .leaders li > span:first-of-type {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .ttt-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        max-width: 360px;
+        margin: 0 auto;
+      }
+      .ttt-cell {
+        width: auto;
+        aspect-ratio: 1;
+        padding: 0;
+        font-size: 44px;
+        line-height: 1;
+        background: var(--tg-theme-secondary-bg-color, #8882);
+        color: var(--tg-theme-text-color, CanvasText);
+      }
+      .ttt-cell:disabled {
+        opacity: 1;
+      }
+      .ttt-cell.win {
+        background: var(--tg-theme-button-color, #2481cc);
+        color: var(--tg-theme-button-text-color, #fff);
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app"><p class="muted">Загрузка…</p></main>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

@@ -1,0 +1,172 @@
+import { randomBytes } from 'node:crypto';
+import type { Db } from './pool.js';
+import type { TelegramUser } from '../auth/initData.js';
+
+export interface GroupRow {
+  id: number;
+  publicId: string;
+  telegramChatId: number;
+  title: string;
+  seasonId: number;
+}
+
+export interface UserRow {
+  id: number;
+  telegramId: number;
+  firstName: string;
+  lastName: string | null;
+  username: string | null;
+  photoUrl: string | null;
+}
+
+export interface MemberRow {
+  rating: number;
+  xp: number;
+  balance: number;
+}
+
+const GROUP_COLS = 'id, public_id, telegram_chat_id, title, season_id';
+const USER_COLS = 'id, telegram_id, first_name, last_name, username, photo_url';
+
+function toGroup(r: any): GroupRow {
+  return {
+    id: r.id,
+    publicId: r.public_id,
+    telegramChatId: r.telegram_chat_id,
+    title: r.title,
+    seasonId: r.season_id,
+  };
+}
+
+function toUser(r: any): UserRow {
+  return {
+    id: r.id,
+    telegramId: r.telegram_id,
+    firstName: r.first_name,
+    lastName: r.last_name,
+    username: r.username,
+    photoUrl: r.photo_url,
+  };
+}
+
+function toMember(r: any): MemberRow {
+  return { rating: r.rating, xp: r.xp, balance: r.balance };
+}
+
+/** 12 url-safe chars, fits Telegram's start_param alphabet. */
+export function newPublicId(): string {
+  return randomBytes(9).toString('base64url');
+}
+
+export async function findGroupByChatId(db: Db, chatId: number): Promise<GroupRow | null> {
+  const { rows } = await db.query(`SELECT ${GROUP_COLS} FROM groups WHERE telegram_chat_id = $1`, [
+    chatId,
+  ]);
+  return rows[0] ? toGroup(rows[0]) : null;
+}
+
+export async function findGroupByPublicId(db: Db, publicId: string): Promise<GroupRow | null> {
+  const { rows } = await db.query(`SELECT ${GROUP_COLS} FROM groups WHERE public_id = $1`, [
+    publicId,
+  ]);
+  return rows[0] ? toGroup(rows[0]) : null;
+}
+
+/** Create the room for a chat, or return the existing one (race-safe). */
+export async function upsertGroup(
+  db: Db,
+  input: { telegramChatId: number; title: string; createdByTelegramId: number | null },
+): Promise<{ group: GroupRow; created: boolean }> {
+  const { rows } = await db.query(
+    `INSERT INTO groups (public_id, telegram_chat_id, title, created_by_telegram_id)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (telegram_chat_id)
+       DO UPDATE SET title = EXCLUDED.title, updated_at = now()
+     RETURNING ${GROUP_COLS}, (xmax = 0) AS created`,
+    [newPublicId(), input.telegramChatId, input.title, input.createdByTelegramId],
+  );
+  return { group: toGroup(rows[0]), created: rows[0].created };
+}
+
+/** Telegram converts a group to a supergroup and changes its chat id. */
+export async function migrateGroupChatId(db: Db, oldId: number, newId: number): Promise<boolean> {
+  const res = await db.query(
+    'UPDATE groups SET telegram_chat_id = $2, updated_at = now() WHERE telegram_chat_id = $1',
+    [oldId, newId],
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
+export async function updateGroupTitle(db: Db, chatId: number, title: string): Promise<void> {
+  await db.query(
+    'UPDATE groups SET title = $2, updated_at = now() WHERE telegram_chat_id = $1',
+    [chatId, title],
+  );
+}
+
+export async function upsertUser(db: Db, tg: TelegramUser): Promise<UserRow> {
+  const { rows } = await db.query(
+    `INSERT INTO users (telegram_id, first_name, last_name, username, photo_url, language_code)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (telegram_id) DO UPDATE SET
+       first_name = EXCLUDED.first_name,
+       last_name = EXCLUDED.last_name,
+       username = EXCLUDED.username,
+       photo_url = EXCLUDED.photo_url,
+       language_code = EXCLUDED.language_code,
+       updated_at = now()
+     RETURNING ${USER_COLS}`,
+    [tg.id, tg.firstName, tg.lastName, tg.username, tg.photoUrl, tg.languageCode],
+  );
+  return toUser(rows[0]);
+}
+
+/** Create the player's profile in the group on first visit, touch it afterwards. */
+export async function upsertMember(db: Db, groupId: number, userId: number): Promise<MemberRow> {
+  const { rows } = await db.query(
+    `INSERT INTO group_members (group_id, user_id) VALUES ($1, $2)
+     ON CONFLICT (group_id, user_id)
+       DO UPDATE SET is_active = true, last_seen_at = now()
+     RETURNING rating, xp, balance`,
+    [groupId, userId],
+  );
+  return toMember(rows[0]);
+}
+
+/** Player left the group: keep the profile and history, block access until they return. */
+export async function deactivateMember(db: Db, groupId: number, userId: number): Promise<void> {
+  await db.query('UPDATE group_members SET is_active = false WHERE group_id = $1 AND user_id = $2', [
+    groupId,
+    userId,
+  ]);
+}
+
+export interface ProfileRows {
+  user: UserRow;
+  group: GroupRow;
+  member: MemberRow;
+}
+
+export async function loadProfile(
+  db: Db,
+  groupId: number,
+  userId: number,
+): Promise<ProfileRows | null> {
+  const { rows } = await db.query(
+    `SELECT u.id AS u_id, u.telegram_id, u.first_name, u.last_name, u.username, u.photo_url,
+            g.id AS g_id, g.public_id, g.telegram_chat_id, g.title, g.season_id,
+            m.rating, m.xp, m.balance
+       FROM group_members m
+       JOIN users u ON u.id = m.user_id
+       JOIN groups g ON g.id = m.group_id
+      WHERE m.group_id = $1 AND m.user_id = $2 AND m.is_active`,
+    [groupId, userId],
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    user: toUser({ ...r, id: r.u_id }),
+    group: toGroup({ ...r, id: r.g_id }),
+    member: toMember(r),
+  };
+}

@@ -1,0 +1,20 @@
+[Unit]
+Description=Mingly bot and Mini App server
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=mingly
+WorkingDirectory=/opt/mingly
+EnvironmentFile=/opt/mingly/.env
+ExecStart=/usr/bin/node dist/index.js
+Restart=always
+RestartSec=3
+# Give the server time to close connections on stop.
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

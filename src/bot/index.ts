@@ -1,0 +1,112 @@
+import { Bot, InlineKeyboard, type Context } from 'grammy';
+import type { UserFromGetMe } from 'grammy/types';
+import type pg from 'pg';
+import {
+  findGroupByChatId,
+  migrateGroupChatId,
+  updateGroupTitle,
+  upsertGroup,
+} from '../db/repo.js';
+import type { ChatMemberLookup } from '../telegram/members.js';
+import { MSG } from './messages.js';
+
+export interface BotDeps {
+  token: string;
+  miniAppShortName: string;
+  pool: pg.Pool;
+  members: ChatMemberLookup;
+  /** Pre-filled bot info; skips the getMe call on startup (used in tests). */
+  botInfo?: UserFromGetMe;
+}
+
+/** Direct link that opens the Mini App with the room id as start_param. */
+export function roomUrl(botUsername: string, shortName: string, publicId: string): string {
+  return `https://t.me/${botUsername}/${shortName}?startapp=${publicId}`;
+}
+
+// Telegram's id for messages sent by an admin in anonymous mode.
+const ANONYMOUS_ADMIN_ID = 1087968824;
+
+export function createBot(deps: BotDeps): Bot {
+  const bot = new Bot(deps.token, deps.botInfo ? { botInfo: deps.botInfo } : undefined);
+
+  async function isAdminSender(ctx: Context): Promise<boolean> {
+    const chat = ctx.chat;
+    if (!chat) return false;
+    // Anonymous admins post as the chat itself.
+    if (ctx.msg?.sender_chat?.id === chat.id || ctx.from?.id === ANONYMOUS_ADMIN_ID) return true;
+    if (!ctx.from) return false;
+    return (await deps.members.get(chat.id, ctx.from.id)).isAdmin;
+  }
+
+  async function botIsAdmin(ctx: Context): Promise<boolean> {
+    if (!ctx.chat) return false;
+    try {
+      return (await deps.members.get(ctx.chat.id, ctx.me.id)).isAdmin;
+    } catch {
+      return false;
+    }
+  }
+
+  bot.command(['start', 'room'], async (ctx) => {
+    const chat = ctx.chat;
+
+    if (chat.type === 'private') {
+      const kb = new InlineKeyboard().url(
+        MSG.addToGroupButton,
+        `https://t.me/${ctx.me.username}?startgroup=true`,
+      );
+      await ctx.reply(MSG.privateHint, { reply_markup: kb });
+      return;
+    }
+    if (chat.type !== 'group' && chat.type !== 'supergroup') return;
+
+    let group = await findGroupByChatId(deps.pool, chat.id);
+    let created = false;
+
+    if (!group) {
+      // Anyone may fetch an existing room's button; only admins create a room.
+      if (!(await isAdminSender(ctx))) {
+        await ctx.reply(MSG.adminOnly);
+        return;
+      }
+      const res = await upsertGroup(deps.pool, {
+        telegramChatId: chat.id,
+        title: chat.title,
+        createdByTelegramId: ctx.from?.id ?? null,
+      });
+      group = res.group;
+      created = res.created;
+    }
+
+    const url = roomUrl(ctx.me.username, deps.miniAppShortName, group.publicId);
+    const kb = new InlineKeyboard().url(MSG.playButton, url);
+    let text = created ? MSG.roomCreated : MSG.roomExists;
+    if (!(await botIsAdmin(ctx))) text += `\n\n${MSG.makeMeAdmin}`;
+    await ctx.reply(text, { reply_markup: kb });
+  });
+
+  // Group upgraded to a supergroup: the chat id changes, keep the room.
+  bot.on('message:migrate_to_chat_id', async (ctx) => {
+    await migrateGroupChatId(deps.pool, ctx.chat.id, ctx.message.migrate_to_chat_id);
+  });
+
+  bot.on('message:new_chat_title', async (ctx) => {
+    await updateGroupTitle(deps.pool, ctx.chat.id, ctx.message.new_chat_title);
+  });
+
+  // Greet when the bot is added to a group.
+  bot.on('my_chat_member', async (ctx) => {
+    const { chat, old_chat_member: before, new_chat_member: after } = ctx.myChatMember;
+    if (chat.type !== 'group' && chat.type !== 'supergroup') return;
+    const wasOut = before.status === 'left' || before.status === 'kicked';
+    const isIn = after.status === 'member' || after.status === 'administrator';
+    if (wasOut && isIn) await ctx.api.sendMessage(chat.id, MSG.addedToGroup);
+  });
+
+  bot.catch((err) => {
+    console.error('Bot error while handling update', err.ctx.update.update_id, err.error);
+  });
+
+  return bot;
+}

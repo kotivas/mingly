@@ -1,0 +1,170 @@
+import { Room, type GameLimits, type LobbyUser, type SetReadyResult } from './room.js';
+
+/** Transport-agnostic client connection. */
+export interface Connection {
+  send(data: string): void;
+  close(code: number, reason?: string): void;
+}
+
+export interface HubHandlers {
+  /** Called once when a match should begin. The hub is already in the "playing" phase. */
+  onMatchStart?: (groupId: number, playerIds: number[]) => void;
+  /** Called after a connection has been welcomed and received the lobby state. */
+  onConnected?: (groupId: number, userId: number, conn: Connection) => void;
+}
+
+export interface HubOptions extends HubHandlers {
+  limits: GameLimits;
+  /** How long a disconnected player keeps their seat in the lobby. */
+  graceMs?: number;
+  maxConnectionsPerUser?: number;
+  now?: () => number;
+}
+
+interface Attached {
+  groupId: number;
+  userId: number;
+}
+
+export type ConnectResult = { ok: true } | { ok: false; code: 'too_many_connections' };
+
+const DEFAULTS = { graceMs: 15_000, maxConnectionsPerUser: 5 };
+
+/**
+ * Owns all rooms and live connections. Everything here is synchronous,
+ * so a state change and its broadcast can never interleave with another.
+ */
+export class LobbyHub {
+  private readonly rooms = new Map<number, Room>();
+  private readonly byGroup = new Map<number, Set<Connection>>();
+  private readonly attached = new Map<Connection, Attached>();
+  private readonly graceMs: number;
+  private readonly maxPerUser: number;
+  private readonly now: () => number;
+  private handlers: HubHandlers;
+
+  constructor(private readonly opts: HubOptions) {
+    this.handlers = { onMatchStart: opts.onMatchStart, onConnected: opts.onConnected };
+    this.graceMs = opts.graceMs ?? DEFAULTS.graceMs;
+    this.maxPerUser = opts.maxConnectionsPerUser ?? DEFAULTS.maxConnectionsPerUser;
+    this.now = opts.now ?? Date.now;
+  }
+
+  connect(groupId: number, user: LobbyUser, conn: Connection): ConnectResult {
+    if (this.attached.has(conn)) return { ok: true };
+
+    let userConns = 0;
+    for (const a of this.attached.values()) {
+      if (a.groupId === groupId && a.userId === user.userId) userConns++;
+    }
+    if (userConns >= this.maxPerUser) return { ok: false, code: 'too_many_connections' };
+
+    const room = this.roomFor(groupId);
+    room.connectionOpened(user);
+    this.attached.set(conn, { groupId, userId: user.userId });
+    let set = this.byGroup.get(groupId);
+    if (!set) this.byGroup.set(groupId, (set = new Set()));
+    set.add(conn);
+
+    conn.send(JSON.stringify({ type: 'welcome', you: user.userId }));
+    this.afterChange(groupId, room);
+    this.handlers.onConnected?.(groupId, user.userId, conn);
+    return { ok: true };
+  }
+
+  /** Bind or replace the event handlers after construction (breaks the hub/runner cycle). */
+  setHandlers(handlers: HubHandlers): void {
+    this.handlers = { ...this.handlers, ...handlers };
+  }
+
+  /**
+   * Send each connection in the room its own payload (e.g. a per-viewer game view).
+   * `build` returns null to skip a connection.
+   */
+  broadcastEach(groupId: number, build: (userId: number) => string | null): void {
+    for (const conn of this.byGroup.get(groupId) ?? []) {
+      const attached = this.attached.get(conn);
+      if (!attached) continue;
+      const payload = build(attached.userId);
+      if (payload !== null) conn.send(payload);
+    }
+  }
+
+  /** Put a room into the "playing" phase for a match that survived a server restart. */
+  restoreMatch(groupId: number, players: LobbyUser[]): void {
+    const room = this.roomFor(groupId);
+    room.restoreMatch(players, this.now());
+    this.afterChange(groupId, room);
+  }
+
+  disconnect(conn: Connection): void {
+    const a = this.attached.get(conn);
+    if (!a) return;
+    this.attached.delete(conn);
+    this.byGroup.get(a.groupId)?.delete(conn);
+
+    const room = this.rooms.get(a.groupId);
+    if (!room) return;
+    room.connectionClosed(a.userId, this.now());
+    this.afterChange(a.groupId, room);
+  }
+
+  setReady(conn: Connection, ready: boolean): SetReadyResult {
+    const a = this.attached.get(conn);
+    if (!a) return 'unknown_user';
+    const room = this.rooms.get(a.groupId);
+    if (!room) return 'unknown_user';
+
+    const result = room.setReady(a.userId, ready);
+    if (result === 'ok') this.afterChange(a.groupId, room);
+    return result;
+  }
+
+  /** Called by the match runner when the match is over. */
+  endMatch(groupId: number): void {
+    const room = this.rooms.get(groupId);
+    if (!room || room.currentPhase !== 'playing') return;
+    room.endMatch();
+    this.afterChange(groupId, room);
+  }
+
+  /** Expire disconnected players. Call periodically. */
+  sweep(): void {
+    const t = this.now();
+    for (const [groupId, room] of this.rooms) {
+      if (room.sweep(t, this.graceMs)) this.afterChange(groupId, room);
+    }
+  }
+
+  /** Close every connection (server shutdown). */
+  closeAll(code = 1001, reason = 'server_shutdown'): void {
+    for (const conn of [...this.attached.keys()]) conn.close(code, reason);
+  }
+
+  roomCount(): number {
+    return this.rooms.size;
+  }
+
+  private roomFor(groupId: number): Room {
+    let room = this.rooms.get(groupId);
+    if (!room) this.rooms.set(groupId, (room = new Room(this.opts.limits)));
+    return room;
+  }
+
+  /** Start a match if the rules allow, broadcast state, drop the room if nobody is left. */
+  private afterChange(groupId: number, room: Room): void {
+    const players = room.pickPlayers();
+    if (players) room.startMatch(players);
+
+    if (room.isEmpty && room.currentPhase === 'lobby') {
+      this.rooms.delete(groupId);
+      this.byGroup.delete(groupId);
+      return;
+    }
+
+    const payload = JSON.stringify({ type: 'state', state: room.snapshot() });
+    for (const conn of this.byGroup.get(groupId) ?? []) conn.send(payload);
+
+    if (players) this.handlers.onMatchStart?.(groupId, players);
+  }
+}

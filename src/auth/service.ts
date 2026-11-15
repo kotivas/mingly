@@ -1,0 +1,212 @@
+import type pg from 'pg';
+import { withTx } from '../db/pool.js';
+import { getLeaderboard, type LeaderboardEntry } from '../db/rating.js';
+import type { LobbyUser } from '../lobby/room.js';
+import {
+  deactivateMember,
+  findGroupByPublicId,
+  loadProfile,
+  upsertMember,
+  upsertUser,
+  type GroupRow,
+  type MemberRow,
+  type UserRow,
+} from '../db/repo.js';
+import type { ChatMemberLookup } from '../telegram/members.js';
+import { InitDataError, validateInitData } from './initData.js';
+import { SessionError, signSession, verifySession, type SessionClaims } from './session.js';
+
+export type AuthErrorCode =
+  | 'invalid_init_data'
+  | 'init_data_expired'
+  | 'no_room'
+  | 'unknown_room'
+  | 'not_a_member'
+  | 'room_unavailable'
+  | 'invalid_session';
+
+const HTTP_STATUS: Record<AuthErrorCode, number> = {
+  invalid_init_data: 401,
+  init_data_expired: 401,
+  no_room: 400,
+  unknown_room: 404,
+  not_a_member: 403,
+  room_unavailable: 503,
+  invalid_session: 401,
+};
+
+export class AuthError extends Error {
+  readonly status: number;
+  constructor(readonly code: AuthErrorCode) {
+    super(code);
+    this.name = 'AuthError';
+    this.status = HTTP_STATUS[code];
+  }
+}
+
+export interface Profile {
+  user: {
+    id: number;
+    telegramId: number;
+    firstName: string;
+    lastName: string | null;
+    username: string | null;
+    photoUrl: string | null;
+  };
+  group: { publicId: string; title: string };
+  member: { rating: number; xp: number; balance: number };
+}
+
+export interface SocketIdentity {
+  groupId: number;
+  user: LobbyUser;
+}
+
+export interface AuthResult {
+  token: string;
+  /** Unix seconds. */
+  expiresAt: number;
+  profile: Profile;
+}
+
+export interface AuthDeps {
+  pool: pg.Pool;
+  members: ChatMemberLookup;
+  botToken: string;
+  sessionSecret: string;
+  sessionTtlSec: number;
+  initDataMaxAgeSec: number;
+  /** Override the clock (unix seconds), for tests. */
+  nowSec?: () => number;
+  onError?: (err: unknown) => void;
+}
+
+const PUBLIC_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+function toProfile(user: UserRow, group: GroupRow, member: MemberRow): Profile {
+  return {
+    user: {
+      id: user.id,
+      telegramId: user.telegramId,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      username: user.username,
+      photoUrl: user.photoUrl,
+    },
+    group: { publicId: group.publicId, title: group.title },
+    member: { rating: member.rating, xp: member.xp, balance: member.balance },
+  };
+}
+
+export class AuthService {
+  constructor(private readonly deps: AuthDeps) {}
+
+  private now(): number {
+    return this.deps.nowSec ? this.deps.nowSec() : Math.floor(Date.now() / 1000);
+  }
+
+  /**
+   * Exchange Mini App initData for a session token.
+   * The room comes from the signed start_param; membership is checked with Telegram.
+   */
+  async authenticate(rawInitData: string): Promise<AuthResult> {
+    const d = this.deps;
+    const now = this.now();
+
+    let init;
+    try {
+      init = validateInitData(rawInitData, d.botToken, {
+        maxAgeSec: d.initDataMaxAgeSec,
+        nowSec: now,
+      });
+    } catch (err) {
+      if (err instanceof InitDataError) {
+        throw new AuthError(err.code === 'expired' ? 'init_data_expired' : 'invalid_init_data');
+      }
+      throw err;
+    }
+
+    if (!init.startParam) throw new AuthError('no_room');
+    if (!PUBLIC_ID_RE.test(init.startParam)) throw new AuthError('unknown_room');
+
+    const group = await findGroupByPublicId(d.pool, init.startParam);
+    if (!group) throw new AuthError('unknown_room');
+
+    let info;
+    try {
+      info = await d.members.get(group.telegramChatId, init.user.id);
+    } catch (err) {
+      d.onError?.(err);
+      throw new AuthError('room_unavailable');
+    }
+    if (!info.isMember) throw new AuthError('not_a_member');
+
+    const { user, member } = await withTx(d.pool, async (db) => {
+      const user = await upsertUser(db, init.user);
+      const member = await upsertMember(db, group.id, user.id);
+      return { user, member };
+    });
+
+    const exp = now + d.sessionTtlSec;
+    const token = signSession({ uid: user.id, gid: group.id, iat: now, exp }, d.sessionSecret);
+    return { token, expiresAt: exp, profile: toProfile(user, group, member) };
+  }
+
+  /** Validate a bearer token and return its claims. */
+  verifyToken(token: string): SessionClaims {
+    try {
+      return verifySession(token, this.deps.sessionSecret, this.now());
+    } catch (err) {
+      if (err instanceof SessionError) throw new AuthError('invalid_session');
+      throw err;
+    }
+  }
+
+  /**
+   * Authorize a WebSocket connection: valid token, active profile, and the user
+   * is still in the Telegram group (re-checked, since sessions outlive membership).
+   */
+  async authorizeSocket(token: string): Promise<SocketIdentity> {
+    const d = this.deps;
+    const claims = this.verifyToken(token);
+
+    const rows = await loadProfile(d.pool, claims.gid, claims.uid);
+    if (!rows) throw new AuthError('invalid_session');
+
+    let info;
+    try {
+      info = await d.members.get(rows.group.telegramChatId, rows.user.telegramId);
+    } catch (err) {
+      d.onError?.(err);
+      throw new AuthError('room_unavailable');
+    }
+    if (!info.isMember) {
+      await deactivateMember(d.pool, rows.group.id, rows.user.id);
+      throw new AuthError('not_a_member');
+    }
+
+    return {
+      groupId: rows.group.id,
+      user: {
+        userId: rows.user.id,
+        firstName: rows.user.firstName,
+        lastName: rows.user.lastName,
+        username: rows.user.username,
+        photoUrl: rows.user.photoUrl,
+      },
+    };
+  }
+
+  async profile(claims: SessionClaims): Promise<Profile> {
+    const rows = await loadProfile(this.deps.pool, claims.gid, claims.uid);
+    if (!rows) throw new AuthError('invalid_session');
+    return toProfile(rows.user, rows.group, rows.member);
+  }
+
+  /** Group leaderboard for a logged-in member. */
+  async leaderboard(claims: SessionClaims): Promise<LeaderboardEntry[]> {
+    // Also confirms the profile is still active.
+    await this.profile(claims);
+    return getLeaderboard(this.deps.pool, claims.gid);
+  }
+}

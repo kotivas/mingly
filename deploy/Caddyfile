@@ -1,0 +1,6 @@
+# Replace example.com with your domain. Caddy obtains and renews the certificate itself.
+# WebSocket upgrades are proxied without extra configuration.
+example.com {
+	encode gzip
+	reverse_proxy 127.0.0.1:3000
+}
