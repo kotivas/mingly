@@ -107,7 +107,7 @@ function avatar({ key, name, photoUrl, crown = false }, size = '') {
   // The group leader gets a small crown pinned to the avatar corner.
   const wrap = el('span', undefined, `av-wrap ${size}`.trim());
   const mark = el('span', undefined, 'crown');
-  mark.append(icon('crown', 16));
+  mark.append(icon('crown-solid', 18));
   wrap.append(node, mark);
   return wrap;
 }
@@ -478,6 +478,7 @@ function renderLanguage() {
     g.roomTitle.textContent = t('group.room');
     g.boardTitle.textContent = t('group.leaderboard');
     if (match) renderGame();
+    if (lobby?.phase === 'voting') renderVoting();
   }
 }
 
@@ -510,7 +511,20 @@ function buildGroupView() {
   g.game.hidden = true;
   g.game.append(g.board, g.toast, g.resign, g.back);
 
-  ui.views.group.replaceChildren(g.lobby, g.game);
+  g.voteTitle = el('h1');
+  g.voteSub = el('p', '', 'muted');
+  g.voteClock = el('div', undefined, 'vote-clock');
+  g.voteList = el('ul', undefined, 'list games');
+  g.voteHint = el('p', '', 'foot');
+  g.vote = el('div', undefined, 'screen vote');
+  g.vote.hidden = true;
+  const voteHead = el('header', undefined, 'head vote-head');
+  const voteText = el('div');
+  voteText.append(g.voteTitle, g.voteSub);
+  voteHead.append(voteText);
+  g.vote.append(voteHead, g.voteClock, g.voteList, g.voteHint);
+
+  ui.views.group.replaceChildren(g.lobby, g.vote, g.game);
 }
 
 function closeRoom() {
@@ -655,8 +669,11 @@ function syncRatingFigure() {
 function render() {
   if (!g.lobby) return;
   const inGame = match !== null && match.id !== dismissedMatchId;
+  const voting = !inGame && lobby?.phase === 'voting' && lobby.voting !== null;
   const wasInGame = !g.game.hidden;
-  g.lobby.hidden = inGame;
+  const wasVoting = !g.vote.hidden;
+  g.lobby.hidden = inGame || voting;
+  g.vote.hidden = !voting;
   g.game.hidden = !inGame;
   if (!inGame) hideEnd();
   updateBar();
@@ -664,7 +681,15 @@ function render() {
     if (!wasInGame) enter(g.game, { from: 'scale' });
     return renderGame();
   }
-  if (wasInGame) enter(g.lobby, { from: 'scale' });
+  if (voting) {
+    if (!wasVoting) {
+      g.voteClock.dataset.deadline = '';
+      enter(g.vote, { from: 'scale' });
+      haptic.press();
+    }
+    return renderVoting();
+  }
+  if (wasInGame || wasVoting) enter(g.lobby, { from: 'scale' });
   renderLobby();
 }
 
@@ -716,6 +741,89 @@ function renderLobby() {
   ui.button.disabled = !(socket?.readyState === WebSocket.OPEN) || lobby.phase !== 'lobby';
   renderHeader();
   syncRatingFigure();
+}
+
+const gameIconUrl = (id) => `/games/icons/${encodeURIComponent(id)}.png`;
+
+function gameName(game) {
+  const key = `game.name.${game.id}`;
+  const text = t(key);
+  return text === key ? game.title : text;
+}
+
+function playersLabel(game) {
+  return game.min === game.max ? t('game.players', { n: game.min }) : t('game.playersRange', { min: game.min, max: game.max });
+}
+
+// The icon is a picture file per game: public/games/icons/<game id>.png. A missing file leaves an empty tile.
+function gameIcon(id) {
+  const box = el('span', undefined, 'game-icon');
+  const img = el('img');
+  img.alt = '';
+  img.src = gameIconUrl(id);
+  img.addEventListener('error', () => img.remove());
+  box.append(img);
+  return box;
+}
+
+// Little faces of the players who chose a game; each one covers half of the previous one.
+function voterFaces(players) {
+  const faces = el('span', undefined, 'faces');
+  for (const p of players) faces.append(avatar({ key: p.userId, name: displayName(p), photoUrl: p.photoUrl }, 'xs'));
+  return faces;
+}
+
+// A bar that drains until the vote is counted; started part-way when the page opens late.
+function voteClock(voting) {
+  const stamp = String(voting.deadline);
+  if (g.voteClock.dataset.deadline === stamp) return;
+  g.voteClock.dataset.deadline = stamp;
+  const left = voting.deadline - (Date.now() + clockSkew);
+  const fill = el('span');
+  fill.style.setProperty('--ring-ms', `${voting.durationMs}ms`);
+  fill.style.setProperty('--ring-delay', `${Math.min(0, left - voting.durationMs)}ms`);
+  g.voteClock.replaceChildren(fill);
+}
+
+// The vote screen: games that fit the number of players come first, the rest sit greyed out below.
+// A tap votes for a game, a second tap takes the vote back.
+function renderVoting() {
+  const voting = lobby?.voting;
+  if (!voting) return;
+  const isVoter = voting.players.includes(me);
+  const mineVote = lobby.players.find((p) => p.userId === me)?.vote ?? null;
+  const done = lobby.players.filter((p) => voting.players.includes(p.userId) && p.vote !== null).length;
+  const open = socket?.readyState === WebSocket.OPEN;
+
+  g.voteTitle.textContent = t('vote.title');
+  g.voteSub.textContent = isVoter ? t('vote.progress', { done, total: voting.players.length }) : t('vote.watching');
+  g.voteHint.textContent = t('vote.hint');
+  voteClock(voting);
+
+  const games = [...voting.games.filter((x) => x.eligible), ...voting.games.filter((x) => !x.eligible)];
+  g.voteList.replaceChildren(
+    ...games.map((game) => {
+      const picked = lobby.players.filter((p) => p.vote === game.id);
+      const usable = game.eligible && isVoter && open;
+      const li = row({
+        lead: [gameIcon(game.id)],
+        title: gameName(game),
+        sub: game.eligible ? playersLabel(game) : t('vote.needs', { range: playersLabel(game) }),
+        className: [mineVote === game.id ? 'mine' : '', game.eligible ? '' : 'disabled'].join(' ').trim(),
+        onClick: usable ? () => castVote(mineVote === game.id ? null : game.id) : undefined,
+      });
+      if (picked.length > 0) li.append(voterFaces(picked));
+      if (!game.eligible) li.setAttribute('aria-disabled', 'true');
+      else li.setAttribute('aria-pressed', String(mineVote === game.id));
+      return li;
+    }),
+  );
+}
+
+function castVote(game) {
+  if (socket?.readyState !== WebSocket.OPEN) return;
+  haptic.select();
+  socket.send(JSON.stringify({ type: 'vote', game }));
 }
 
 function displayName(p) {
@@ -1051,6 +1159,7 @@ function connect() {
       relogins = 0;
     } else if (msg.type === 'state') {
       lobby = msg.state;
+      if (typeof msg.serverTime === 'number') clockSkew = msg.serverTime - Date.now();
       for (const p of lobby.players) {
         names.set(p.userId, displayName(p));
         photos.set(p.userId, p.photoUrl);

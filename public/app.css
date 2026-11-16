@@ -529,29 +529,125 @@ button.secondary.danger {
 
 .crown {
   position: absolute;
-  top: -8px;
+  top: -6px;
   right: -6px;
   display: inline-flex;
-  transform: rotate(16deg);
   pointer-events: none;
 }
 
+/* A solid shape with a thin ring in the page color, so it stays crisp on any photo. */
 .crown .icon {
-  width: 16px;
-  height: 16px;
-  fill: #f5b301;
-  stroke: #9a6200;
-  stroke-width: 2.25;
+  width: 18px;
+  height: 18px;
+  fill: #f6b800;
+  stroke: var(--ground);
+  stroke-width: 2.4;
+  paint-order: stroke fill;
+}
+
+.crown .icon circle {
+  fill: #c98a00;
+  stroke: none;
 }
 
 .av-wrap.sm .crown {
-  top: -7px;
+  top: -6px;
   right: -6px;
 }
 
 .av-wrap.sm .crown .icon {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
+}
+
+/* Game vote ------------------------------------------------------------- */
+
+/* No Ready button on this screen, only the tab bar is left to clear. */
+.screen.vote {
+  padding-bottom: calc(96px + var(--safe-bottom));
+}
+
+.vote-clock {
+  height: 4px;
+  margin: 4px 0 16px;
+  border-radius: 2px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.vote-clock > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+  animation: vote-drain var(--ring-ms, 20000ms) linear var(--ring-delay, 0ms) forwards;
+}
+
+@keyframes vote-drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* A square picture per game: public/games/icons/<game id>.png */
+.game-icon {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.game-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.list.games > li {
+  min-height: 68px;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.list.games > li.mine {
+  background: var(--accent-tint);
+}
+
+.list.games > li.disabled {
+  opacity: 0.45;
+}
+
+/* Voters: small faces in a row, each over the half of the one before it. */
+.faces {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding-left: 11px;
+}
+
+.faces .av {
+  --size: 22px;
+  margin-left: -11px;
+  font-size: 11px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.list.games > li.mine .faces .av {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+
+.av.xs {
+  --size: 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vote-clock > span {
+    animation: none;
+  }
 }
 
 /* Group profile row ------------------------------------------------------ */

@@ -128,6 +128,15 @@ describe.skipIf(!TEST_DATABASE_URL)('lobby WebSocket (postgres)', () => {
     expect(started[0]![1]).toHaveLength(2);
   });
 
+  it('answers a vote outside a vote, and a malformed vote, with errors', async () => {
+    const url = await start();
+    const a = await join(url, 1);
+    a.send({ type: 'vote', game: 'tictactoe' });
+    expect((await a.waitFor((m) => m.type === 'error' && m.code === 'not_voting')).code).toBe('not_voting');
+    a.send({ type: 'vote', game: 5 });
+    expect((await a.waitFor((m) => m.type === 'error' && m.code === 'unknown_message')).code).toBe('unknown_message');
+  });
+
   it('welcome carries the internal user id used to find yourself in the state', async () => {
     const url = await start();
     const a = await join(url, 1);

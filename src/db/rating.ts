@@ -70,8 +70,11 @@ export async function applyMatchRating(db: Db, match: RatedMatch): Promise<Ratin
   return changes;
 }
 
+/** How many players the group leaderboard shows. */
+export const LEADERBOARD_SIZE = 10;
+
 /** Top players of a group by rating; ties are broken by more wins, then by earlier join. */
-export async function getLeaderboard(db: Db, groupId: number, limit = 20): Promise<LeaderboardEntry[]> {
+export async function getLeaderboard(db: Db, groupId: number, limit = LEADERBOARD_SIZE): Promise<LeaderboardEntry[]> {
   const { rows } = await db.query(
     `SELECT u.id, u.first_name, u.last_name, u.username, u.photo_url,
             m.rating, m.games_played, m.wins, m.draws

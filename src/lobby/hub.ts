@@ -1,4 +1,4 @@
-import { Room, type GameLimits, type LobbyUser, type SetReadyResult } from './room.js';
+import { Room, type GameLimits, type GameOption, type LobbyUser, type SetReadyResult, type SetVoteResult } from './room.js';
 
 /** Transport-agnostic client connection. */
 export interface Connection {
@@ -8,13 +8,20 @@ export interface Connection {
 
 export interface HubHandlers {
   /** Called once when a match should begin. The hub is already in the "playing" phase. */
-  onMatchStart?: (groupId: number, playerIds: number[]) => void;
+  onMatchStart?: (groupId: number, playerIds: number[], gameId: string | null) => void;
   /** Called after a connection has been welcomed and received the lobby state. */
   onConnected?: (groupId: number, userId: number, conn: Connection) => void;
 }
 
 export interface HubOptions extends HubHandlers {
-  limits: GameLimits;
+  /** Games the players vote on. Takes precedence over `limits`. */
+  games?: readonly GameOption[];
+  /** A room that always plays one game, without voting. */
+  limits?: GameLimits;
+  /** Tie-break between games with equal votes; Math.random by default. */
+  random?: () => number;
+  /** How long the game vote lasts. */
+  voteMs?: number;
   /** How long a disconnected player keeps their seat in the lobby. */
   graceMs?: number;
   maxConnectionsPerUser?: number;
@@ -120,6 +127,17 @@ export class LobbyHub {
     return result;
   }
 
+  setVote(conn: Connection, gameId: string | null): SetVoteResult {
+    const a = this.attached.get(conn);
+    if (!a) return 'unknown_user';
+    const room = this.rooms.get(a.groupId);
+    if (!room) return 'unknown_user';
+
+    const result = room.setVote(a.userId, gameId);
+    if (result === 'ok') this.afterChange(a.groupId, room);
+    return result;
+  }
+
   /** Called by the match runner when the match is over. */
   endMatch(groupId: number): void {
     const room = this.rooms.get(groupId);
@@ -132,7 +150,7 @@ export class LobbyHub {
   sweep(): void {
     const t = this.now();
     for (const [groupId, room] of this.rooms) {
-      if (room.sweep(t, this.graceMs)) this.afterChange(groupId, room);
+      if (room.sweep(t, this.graceMs) || room.voteExpired(t)) this.afterChange(groupId, room);
     }
   }
 
@@ -145,16 +163,23 @@ export class LobbyHub {
     return this.rooms.size;
   }
 
+  private config(): readonly GameOption[] | GameLimits {
+    const { games, limits } = this.opts;
+    if (games && games.length > 0) return games;
+    if (limits) return limits;
+    throw new Error('LobbyHub needs `games` or `limits`');
+  }
+
   private roomFor(groupId: number): Room {
     let room = this.rooms.get(groupId);
-    if (!room) this.rooms.set(groupId, (room = new Room(this.opts.limits)));
+    if (!room) this.rooms.set(groupId, (room = new Room(this.config(), { random: this.opts.random, voteMs: this.opts.voteMs })));
     return room;
   }
 
   /** Start a match if the rules allow, broadcast state, drop the room if nobody is left. */
   private afterChange(groupId: number, room: Room): void {
-    const players = room.pickPlayers();
-    if (players) room.startMatch(players);
+    const plan = room.advance(this.now());
+    if (plan) room.startMatch(plan.players);
 
     if (room.isEmpty && room.currentPhase === 'lobby') {
       this.rooms.delete(groupId);
@@ -162,9 +187,9 @@ export class LobbyHub {
       return;
     }
 
-    const payload = JSON.stringify({ type: 'state', state: room.snapshot() });
+    const payload = JSON.stringify({ type: 'state', state: room.snapshot(), serverTime: this.now() });
     for (const conn of this.byGroup.get(groupId) ?? []) conn.send(payload);
 
-    if (players) this.handlers.onMatchStart?.(groupId, players);
+    if (plan) this.handlers.onMatchStart?.(groupId, plan.players, plan.gameId);
   }
 }
