@@ -8,6 +8,7 @@ import { createPool } from './db/pool.js';
 import { applyMatchRating } from './db/rating.js';
 import { createDefaultRegistry } from './games/index.js';
 import { LobbyHub } from './lobby/hub.js';
+import type { GameOption } from './lobby/room.js';
 import { MatchRunner } from './match/runner.js';
 import { buildServer } from './server/app.js';
 import { grammyMemberLookup } from './telegram/members.js';
@@ -37,13 +38,18 @@ const auth = new AuthService({
   onError: (err) => console.error('Membership check failed', err),
 });
 
-// One game for now; game voting will replace this constant later.
-const GAME_ID = 'blackjack';
+// Every registered game is offered in the room's vote. A game that is the only one fitting the
+// ready players starts at once; the runner starts the game the room picked.
 const games = createDefaultRegistry();
-const { minPlayers, maxPlayers } = games.require(GAME_ID).manifest;
+const gameOptions: GameOption[] = games.list().map(({ manifest }) => ({
+  id: manifest.id,
+  title: manifest.title,
+  min: manifest.minPlayers,
+  max: manifest.maxPlayers,
+}));
 
-const hub = new LobbyHub({ limits: { min: minPlayers, max: maxPlayers } });
-const runner = new MatchRunner({ pool, hub, games, gameId: GAME_ID, rate: applyMatchRating });
+const hub = new LobbyHub({ games: gameOptions });
+const runner = new MatchRunner({ pool, hub, games, rate: applyMatchRating });
 
 // Resume matches that were running when the server stopped, before anyone can connect.
 const restored = await runner.recover();

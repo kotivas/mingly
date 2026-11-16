@@ -184,6 +184,11 @@ export class GameRegistry {
     return game;
   }
 
+  /** Every registered game, in registration order. The lobby offers these for the vote. */
+  list(): AnyGameModule[] {
+    return [...this.games.values()];
+  }
+
   /** Games that can be started with exactly `readyCount` players. Used by the voting step. */
   listFor(readyCount: number): AnyGameModule[] {
     return [...this.games.values()].filter(
