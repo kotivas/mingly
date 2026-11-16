@@ -1,5 +1,5 @@
 // Blackjack table. Game modules export `render(host, ctx)`.
-// ctx: { view, canAct, send(action), name(id), avatar(id) }
+// ctx: { view, canAct, send(action), name(id), avatar(id), timer: { totalMs, remaining() } }
 //
 // Layout (top to bottom): other players (no cards), dealer, actions, my hand + my tile.
 // Only the viewer's own cards are shown; the dealer's cards are public.
@@ -56,6 +56,26 @@ function makeAvatar(ctx, id, label) {
   const node = el('span', (label || '?').trim().charAt(0).toUpperCase(), 'av');
   node.setAttribute('aria-hidden', 'true');
   return node;
+}
+
+// --- Turn clock ---------------------------------------------------------------
+
+// The ring around the avatar (or my tile) of the player on turn. `ctx.timer.remaining()` is read
+// now, so the ring starts at the right point however long a repaint was held back; the CSS
+// animation then runs on its own until the next paint.
+function turnRing(ctx, seat, view) {
+  if (view.phase !== 'playing' || view.turn !== seat.id) return null;
+  const ring = el('span', '', 'bj-ring');
+  const total = ctx.timer?.totalMs ?? null;
+  const left = ctx.timer?.remaining() ?? null;
+  if (!total || left === null) {
+    ring.classList.add('static');
+    return ring;
+  }
+  ring.style.setProperty('--ring-ms', `${total}ms`);
+  // A negative delay starts the animation part-way through.
+  ring.style.setProperty('--ring-delay', `${Math.min(0, left - total)}ms`);
+  return ring;
 }
 
 // --- Animation diff ---------------------------------------------------------
@@ -190,7 +210,11 @@ function playerBlock(seat, view, ctx, anim, jobs) {
   const bet = settle ? el('span', String(settle.stake), 'bj-bet') : betBadge(seat, view);
   money.append(chips, bet);
   if (settle) jobs.push({ chips, bet, ...settle });
-  block.append(makeAvatar(ctx, seat.id, label), el('div', label, 'bj-name'), money, statusNode(seat, view, 'bj-status', false));
+  const face = el('div', '', 'bj-av');
+  face.append(makeAvatar(ctx, seat.id, label));
+  const ring = turnRing(ctx, seat, view);
+  if (ring) face.append(ring);
+  block.append(face, el('div', label, 'bj-name'), money, statusNode(seat, view, 'bj-status', false));
   return block;
 }
 
@@ -277,6 +301,8 @@ function meBlock(seat, view, ctx, anim) {
   money.append(el('span', String(seat.chips), 'bj-tile-chips'), betBadge(seat, view));
   tile.append(money);
   tile.setAttribute('aria-label', `${label} (${t('group.you')})`);
+  const ring = turnRing(ctx, seat, view);
+  if (ring) tile.append(ring);
 
   block.append(handNode(seat.hand, seat.id, anim), tile);
   return block;

@@ -158,6 +158,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MatchRunner (postgres)', () => {
       expect(['X', 'O']).toContain(a!.match.view.yourMark);
       expect(a!.match.view.yourMark).not.toBe(b!.match.view.yourMark);
       expect(a!.match.turn.deadline).toBe(T0 + 60_000);
+      expect(a!.match.turn.timeoutMs).toBe(60_000);
       expect(a!.match.turn.active).toHaveLength(1);
 
       expect(spectator.match.seat).toBeNull();
@@ -338,7 +339,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MatchRunner (postgres)', () => {
         expect(c.match.outcome.placements).toEqual(
           expect.arrayContaining([{ userId: x, place: 1 }, { userId: o, place: 2 }]),
         );
-        expect(c.match.turn).toEqual({ active: [], deadline: null });
+        expect(c.match.turn).toEqual({ active: [], deadline: null, timeoutMs: 60_000 });
         await until(() => c.lobby?.phase === 'lobby', 'lobby phase');
       }
 

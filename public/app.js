@@ -36,6 +36,7 @@ let openToken = 0; // invalidates an open that was superseded by another one
 let session = null;
 let profile = null; // the user's profile in the open group
 let leaders = null;
+let leaderId = null; // user id of the group's top player, once someone has played
 let me = null;
 let lobby = null;
 let match = null;
@@ -89,11 +90,11 @@ function hueOf(key) {
 }
 
 // Only https photos are used; a broken photo falls back to the initial underneath.
-function avatar({ key, name, photoUrl }, size = '') {
+function avatar({ key, name, photoUrl, crown = false }, size = '') {
   const node = el('span', initial(name), `av ${size}`.trim());
   node.setAttribute('aria-hidden', 'true');
   node.style.setProperty('--h', String(hueOf(key)));
-  if (typeof photoUrl === 'string' && photoUrl.startsWith('https://')) {
+  if (typeof photoUrl === 'string' && (photoUrl.startsWith('https://') || photoUrl.startsWith('/api/group-photo/'))) {
     const img = el('img');
     img.alt = '';
     img.loading = 'lazy';
@@ -102,7 +103,13 @@ function avatar({ key, name, photoUrl }, size = '') {
     img.addEventListener('error', () => img.remove());
     node.append(img);
   }
-  return node;
+  if (!crown) return node;
+  // The group leader gets a small crown pinned to the avatar corner.
+  const wrap = el('span', undefined, `av-wrap ${size}`.trim());
+  const mark = el('span', undefined, 'crown');
+  mark.append(icon('crown', 16));
+  wrap.append(node, mark);
+  return wrap;
 }
 
 /**
@@ -222,7 +229,7 @@ function segmented(options, value, onChange) {
 
 // --- Shell: views and the floating tab bar ---------------------------------
 
-const TAB_ICONS = { profile: 'user-round', group: 'users-round', settings: 'settings' };
+const TAB_ICONS = { profile: 'user-round', group: 'door-open', settings: 'settings' };
 
 function tabOrder() {
   return group ? ['profile', 'group', 'settings'] : ['profile', 'settings'];
@@ -337,6 +344,8 @@ async function loadHub() {
   return { ok: true };
 }
 
+const groupPhotoUrl = (publicId) => `/api/group-photo/${encodeURIComponent(publicId)}`;
+
 function placeText(rank, total) {
   return total < 2 ? t('group.alone') : t('group.place', { rank, total });
 }
@@ -388,7 +397,7 @@ function renderHub() {
     for (const item of groups) {
       list.append(
         row({
-          lead: [avatar({ key: item.title, name: item.title }, 'tile')],
+          lead: [avatar({ key: item.title, name: item.title, photoUrl: groupPhotoUrl(item.publicId) }, 'tile')],
           title: item.title,
           sub: item.gamesPlayed === 0 ? t('record.none') : placeText(item.rank, item.memberCount),
           end: String(item.rating),
@@ -491,7 +500,6 @@ function buildGroupView() {
   g.lobby = el('div', undefined, 'screen');
   g.lobby.append(g.head, g.me, g.roomTitle, g.list, g.status, g.boardTitle, g.leaders);
 
-  g.timer = el('div', '', 'timer muted');
   g.board = el('div', undefined, 'board');
   g.toast = el('div', '', 'toast');
   g.resign = el('button', t('game.resign'), 'secondary');
@@ -500,7 +508,7 @@ function buildGroupView() {
   g.back.addEventListener('click', onBackClick);
   g.game = el('div', undefined, 'screen');
   g.game.hidden = true;
-  g.game.append(g.timer, g.board, g.toast, g.resign, g.back);
+  g.game.append(g.board, g.toast, g.resign, g.back);
 
   ui.views.group.replaceChildren(g.lobby, g.game);
 }
@@ -511,7 +519,9 @@ function closeRoom() {
   const old = socket;
   socket = null; // the close handler ignores a socket that is no longer current
   old?.close(1000, 'switch');
-  session = profile = leaders = me = lobby = match = null;
+  session = profile = leaders = me = lobby = match = leaderId = null;
+  hideEnd();
+  endMatchId = null;
   dismissedMatchId = null;
   confirmResign = false;
   wasMyTurn = false;
@@ -590,7 +600,7 @@ function renderHeader() {
   g.groupSub.textContent = online > 0 ? `${members}, ${t('group.online', { n: online })}` : members;
   const text = el('div');
   text.append(g.groupTitle, g.groupSub);
-  g.head.replaceChildren(avatar({ key: info.title, name: info.title }, 'tile'), text);
+  g.head.replaceChildren(avatar({ key: info.title, name: info.title, photoUrl: groupPhotoUrl(info.publicId) }, 'tile'), text);
 }
 
 // One compact row: who you are on the left, your rating and place on the right.
@@ -603,7 +613,7 @@ function renderMe() {
   who.append(el('div', name, 'me-name'));
   if (user.username) who.append(el('div', `@${user.username}`, 'muted small'));
   const left = el('div', undefined, 'me-left');
-  left.append(avatar({ key: user.id, name, photoUrl: user.photoUrl }), who);
+  left.append(avatar({ key: user.id, name, photoUrl: user.photoUrl, crown: user.id === leaderId }), who);
 
   g.ratingFigure = el('span', String(ratingShown ?? member.rating), 'figure sm');
   const standing = el('div', undefined, 'me-right');
@@ -686,12 +696,11 @@ function renderLobby() {
         endClass = 'ready';
       }
       const notes = [];
-      if (p.userId === me) notes.push({ text: t('group.you') });
       // Admins are marked in green, with their custom title when they have one.
-      if (p.isAdmin) notes.push({ text: p.tag || t('group.admin'), className: 'note admin' });
-      else if (p.tag) notes.push({ text: p.tag });
+      if (p.isAdmin) notes.push({ text: p.tag || t('group.admin'), className: 'note tag admin' });
+      else if (p.tag) notes.push({ text: p.tag, className: 'note tag' });
       return row({
-        lead: [avatar({ key: p.userId, name, photoUrl: p.photoUrl })],
+        lead: [avatar({ key: p.userId, name, photoUrl: p.photoUrl, crown: p.userId === leaderId })],
         title: name,
         notes,
         end,
@@ -730,7 +739,10 @@ async function loadLeaderboard() {
   const body = await api('/api/leaderboard');
   if (body) {
     leaders = body.players;
+    leaderId = leaders[0] && leaders[0].gamesPlayed > 0 ? leaders[0].userId : null;
     renderLeaderboard(leaders);
+    renderLobby();
+    renderMe();
   }
 }
 
@@ -739,7 +751,7 @@ async function refreshProfile() {
   if (!body) return;
   profile = body;
   renderMe();
-  if (!g.lobby.hidden) syncRatingFigure();
+  if (g.lobby && !g.lobby.hidden) syncRatingFigure();
 }
 
 function renderLeaderboard(players) {
@@ -757,7 +769,7 @@ function renderLeaderboard(players) {
             });
       const mine = p.userId === profile.user.id;
       return row({
-        lead: [el('span', String(i + 1), 'rank'), avatar({ key: p.userId, name, photoUrl: p.photoUrl }, 'sm')],
+        lead: [el('span', String(i + 1), 'rank'), avatar({ key: p.userId, name, photoUrl: p.photoUrl, crown: p.userId === leaderId }, 'sm')],
         title: name,
         notes: mine ? [{ text: t('group.you') }] : [],
         sub,
@@ -817,18 +829,14 @@ function showToast(text) {
   if (text) toastTimer = setTimeout(() => (g.toast.textContent = ''), 2500);
 }
 
-function remainingMs() {
-  const deadline = match?.turn.deadline;
-  return deadline == null ? null : deadline - (Date.now() + clockSkew);
-}
-
-function renderTimer() {
-  const left = remainingMs();
-  if (match?.status !== 'active' || left === null) {
-    g.timer.textContent = '';
-    return;
-  }
-  g.timer.textContent = t('game.timeLeft', { sec: Math.max(0, Math.ceil(left / 1000)) });
+/** Turn clock for the game renderers: `totalMs` is one full turn, `remaining()` the time left (or null). */
+function turnTimer(m) {
+  const { deadline, timeoutMs } = m.turn;
+  const skew = clockSkew;
+  return {
+    totalMs: timeoutMs ?? null,
+    remaining: () => (m.status === 'active' && deadline != null ? Math.max(0, deadline - (Date.now() + skew)) : null),
+  };
 }
 
 function resultText() {
@@ -931,10 +939,8 @@ function renderGame() {
   const active = match.status === 'active';
   const myTurn = active && match.turn.active.includes(me);
 
-  // No turn text: the table shows whose turn it is. Only the timer stays above it.
   if (myTurn && !wasMyTurn) haptic.tap();
   wasMyTurn = myTurn;
-  renderTimer();
 
   const game = GAMES[match.gameId];
   if (game) {
@@ -945,11 +951,17 @@ function renderGame() {
         haptic.tap();
         socket?.send(JSON.stringify({ type: 'action', action }));
       },
+      // The turn clock: games draw it themselves. `remaining()` is read at paint time, so a view
+      // held back for a moment still gets the right value.
+      timer: turnTimer(match),
       // Ids inside a game view are user ids as strings.
       name: (id) => nameOf(Number(id)),
       // Same avatar as in the lobby: photo if there is one, the initial underneath.
       avatar: (id, size) =>
-        avatar({ key: Number(id), name: nameOf(Number(id)), photoUrl: photos.get(Number(id)) }, size),
+        avatar(
+          { key: Number(id), name: nameOf(Number(id)), photoUrl: photos.get(Number(id)), crown: Number(id) === leaderId },
+          size,
+        ),
     });
   } else {
     g.board.replaceChildren(el('p', t('game.unsupported'), 'muted'));
@@ -987,10 +999,6 @@ function onBackClick() {
   dismissedMatchId = match?.id ?? null;
   render();
 }
-
-setInterval(() => {
-  if (match?.status === 'active' && g.game && !g.game.hidden) renderTimer();
-}, 250);
 
 function onReadyClick() {
   const mine = lobby?.players.find((p) => p.userId === me);
@@ -1081,6 +1089,17 @@ function connect() {
 
 // --- Start ---------------------------------------------------------------
 
+// Full height, and edge-to-edge on clients that support it (Bot API 8.0). Called on every start path,
+// including links opened from a group, which Telegram may open in a compact sheet.
+function fit() {
+  try {
+    if (!tg.isExpanded) tg.expand();
+    if (tg.isVersionAtLeast?.('8.0') && !tg.isFullscreen) tg.requestFullscreen?.();
+  } catch {
+    // Not available on this client; the app runs in the normal mode.
+  }
+}
+
 async function main() {
   const stored = storedTheme();
   applyTheme(stored ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
@@ -1091,13 +1110,7 @@ async function main() {
     return;
   }
   tg.ready();
-  tg.expand();
-  // Edge-to-edge on mobile clients that support it (Bot API 8.0); the safe-area insets keep content clear of the bars.
-  try {
-    if (tg.isVersionAtLeast?.('8.0')) tg.requestFullscreen?.();
-  } catch {
-    // Not available on this client; the app runs in the normal expanded mode.
-  }
+  fit();
 
   await loadHubFirst();
 }
@@ -1116,6 +1129,7 @@ async function loadHubFirst() {
     return;
   }
 
+  fit();
   const start = tg.initDataUnsafe?.start_param;
   if (start) await openGroup(start);
 

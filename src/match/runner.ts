@@ -536,7 +536,12 @@ export class MatchRunner implements MatchPort {
           players: match.players,
           seat: seat === -1 ? null : seat,
           view: match.game.getView(match.state, seat === -1 ? null : String(userId)),
-          turn: { active: turn.active.map(Number), deadline: turn.deadline },
+          turn: {
+            active: turn.active.map(Number),
+            deadline: turn.deadline,
+            // Full length of one turn, so a client can draw how much of it has passed.
+            timeoutMs: match.game.manifest.turnTimeoutMs,
+          },
           serverTime: this.now(),
           ...(result ? { outcome: result } : {}),
         },

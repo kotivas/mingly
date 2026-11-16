@@ -3,7 +3,7 @@
 const STRINGS = {
   ru: {
     'tab.profile': 'Профиль',
-    'tab.group': 'Группа',
+    'tab.group': 'Комната',
     'tab.settings': 'Настройки',
 
     'profile.average': 'Средний рейтинг',
@@ -113,7 +113,7 @@ const STRINGS = {
 
   en: {
     'tab.profile': 'Profile',
-    'tab.group': 'Group',
+    'tab.group': 'Room',
     'tab.settings': 'Settings',
 
     'profile.average': 'Average rating',

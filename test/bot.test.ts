@@ -102,7 +102,7 @@ describe.skipIf(!TEST_DATABASE_URL)('bot (postgres)', () => {
     const msg = sent()[0]!;
     expect(msg.payload.text).toBe(MSG.roomCreated);
     expect(buttonUrl(msg)).toBe(roomUrl('MinglyApp', 'play', group!.publicId));
-    expect(buttonUrl(msg)).toMatch(/^https:\/\/t\.me\/MinglyApp\/play\?startapp=[A-Za-z0-9_-]{12}$/);
+    expect(buttonUrl(msg)).toMatch(/^https:\/\/t\.me\/MinglyApp\/play\?startapp=[A-Za-z0-9_-]{12}&mode=fullscreen$/);
   });
 
   it('repeated /room does not duplicate the room and keeps the same link', async () => {

@@ -21,7 +21,7 @@ export interface BotDeps {
 
 /** Direct link that opens the Mini App with the room id as start_param. */
 export function roomUrl(botUsername: string, shortName: string, publicId: string): string {
-  return `https://t.me/${botUsername}/${shortName}?startapp=${publicId}`;
+  return `https://t.me/${botUsername}/${shortName}?startapp=${publicId}&mode=fullscreen`;
 }
 
 // Telegram's id for messages sent by an admin in anonymous mode.

@@ -1,22 +1,5 @@
 /* Styles of the games shipped with the platform. Shared tokens come from ../app.css. */
 
-.turn {
-  margin-top: 4px;
-  font-size: 20px;
-  font-weight: 600;
-  text-align: center;
-}
-
-.turn.mine {
-  color: var(--accent-text);
-}
-
-.timer {
-  min-height: 1.4em;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
 .board {
   margin: 12px 0;
 }
@@ -28,17 +11,41 @@
   color: var(--danger);
 }
 
-.result {
-  margin: 8px 0 4px;
+/* Tic-tac-toe: the turn line and its clock */
+
+.ttt-turn {
+  margin-bottom: 14px;
+  font-size: 20px;
+  font-weight: 600;
   text-align: center;
-  font-size: 24px;
-  font-weight: 700;
 }
 
-.rating-change {
-  margin-bottom: 16px;
-  text-align: center;
-  color: var(--hint);
+.ttt-turn.mine {
+  color: var(--accent-text);
+}
+
+.ttt-clock {
+  height: 4px;
+  max-width: 360px;
+  margin: 0 auto 14px;
+  border-radius: 2px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.ttt-clock > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left;
+  animation: ttt-clock var(--ring-ms) linear var(--ring-delay) forwards;
+}
+
+@keyframes ttt-clock {
+  to {
+    transform: scaleX(0);
+  }
 }
 
 .tag {
@@ -81,32 +88,7 @@
 
 /* Blackjack */
 
-/* Blackjack table. Only mingy tokens from app.css; works in both light and dark theme.
-   The table fills the screen: players on top, dealer in the middle, my hand at the bottom.
-   Replaces the old .bj-* rules. */
-
-.bj-table {
-  /* Height taken by everything around the board (turn line, timer, resign button, paddings).
-     Tune this one number if the table ends up too tall or too short. */
-  --bj-chrome: 230px;
-  --dealer-cw: clamp(48px, min(18vw, 10dvh), 80px);
-  --mine-cw: clamp(56px, min(22vw, 12dvh), 96px);
-
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: calc(var(--tg-viewport-stable-height, 100dvh) - var(--bj-chrome) - var(--safe-top) - var(--safe-bottom));
-}
-
-/* In a match the Ready button is gone, so the screen needs less room for the floating layer
-   than the 176px app.css reserves: only the tab bar is left. */
-.screen:has(> .bj-table) {
-  padding-bottom: calc(96px + var(--safe-bottom));
-}
-
-/* Cards ----------------------------------------------------------------- */
-
-/* Blackjack table. Only mingy tokens from app.css; works in both light and dark theme.
+/* Blackjack table. Only Mingly tokens from app.css; works in both light and dark theme.
    The table fills the screen: players on top, dealer in the middle, my hand at the bottom.
    Replaces the old .bj-* rules. */
 
@@ -209,13 +191,54 @@
   opacity: 0.45;
 }
 
-.bj-player.active .av {
-  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent);
+/* Whose turn it is, and how long is left: a ring around the avatar (or around my tile, which
+   has no avatar). It drains over the turn and turns red near the end. */
+.bj-av {
+  position: relative;
+  display: inline-flex;
+  flex: none;
 }
 
-/* My seat has no avatar any more: my tile carries the "your turn" ring. */
-.bj-tile.active {
-  box-shadow: 0 0 0 2px var(--accent);
+.bj-tile {
+  position: relative;
+}
+
+@property --ring {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
+@property --ring-color {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #e11d48;
+}
+
+.bj-ring {
+  position: absolute;
+  inset: -5px;
+  padding: 3px;
+  border-radius: 50%;
+  background: conic-gradient(var(--ring-color) var(--ring), var(--fill) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  animation:
+    bj-ring var(--ring-ms) linear var(--ring-delay) forwards,
+    bj-ring-color var(--ring-ms) linear var(--ring-delay) forwards;
+}
+
+/* No clock for this turn: a plain full ring. */
+.bj-ring.static {
+  --ring-color: var(--accent);
+  animation: none;
+}
+
+.bj-tile > .bj-ring {
+  inset: -4px;
+  border-radius: 24px;
 }
 
 .bj-name {
@@ -462,15 +485,22 @@
   }
 }
 
-@keyframes bj-tile-turn {
-  50% {
-    box-shadow: 0 0 0 2px var(--accent), 0 0 0 7px var(--accent-tint);
+@keyframes bj-ring {
+  from {
+    --ring: 100%;
+  }
+  to {
+    --ring: 0%;
   }
 }
 
-@keyframes bj-turn {
-  50% {
-    box-shadow: 0 0 0 2px var(--ground), 0 0 0 7px var(--accent-tint);
+@keyframes bj-ring-color {
+  0%,
+  65% {
+    --ring-color: var(--accent);
+  }
+  100% {
+    --ring-color: var(--danger);
   }
 }
 
@@ -488,21 +518,11 @@
   animation: bj-pop 0.3s var(--spring);
 }
 
-.bj-player.active .av {
-  animation: bj-turn 1.6s ease-in-out infinite;
-}
-
-.bj-tile.active {
-  animation: bj-tile-turn 1.6s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .bj-card.deal,
   .bj-card.flip,
   .bj-total.pop,
-  .bj-mytotal.pop,
-  .bj-player.active .av,
-  .bj-tile.active {
+  .bj-mytotal.pop {
     animation: none;
   }
 }
