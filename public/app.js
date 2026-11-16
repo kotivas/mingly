@@ -8,8 +8,9 @@ import * as haptic from './haptics.js';
 // Client renderers per game id. Each exports render(host, ctx), see games/tictactoe.js.
 import * as tictactoe from './games/tictactoe.js';
 import * as blackjack from './games/blackjack.js';
+import * as ultimo from './games/ultimo.js';
 
-const GAMES = { tictactoe, blackjack };
+const GAMES = { tictactoe, blackjack, ultimo };
 
 const tg = window.Telegram?.WebApp;
 const root = document.getElementById('app');
