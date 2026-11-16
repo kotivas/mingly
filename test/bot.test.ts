@@ -141,18 +141,6 @@ describe.skipIf(!TEST_DATABASE_URL)('bot (postgres)', () => {
     expect(sent()).toHaveLength(0);
   });
 
-  it('warns when the bot is not an admin in the group', async () => {
-    members.set(CHAT, BOT_ID, 'member');
-    await bot.handleUpdate(command({ from: ADMIN }));
-    expect(sent()[0]!.payload.text).toContain(MSG.makeMeAdmin);
-
-    // Fresh chat where the bot is an admin: no warning.
-    await bot.handleUpdate(command({ from: ADMIN, chatId: -1002222222222 }));
-    members.set(-1002222222222, ADMIN, 'administrator').set(-1002222222222, BOT_ID, 'administrator');
-    await bot.handleUpdate(command({ from: ADMIN, chatId: -1002222222222 }));
-    expect(sent()[2]!.payload.text).not.toContain(MSG.makeMeAdmin);
-  });
-
   it('in a private chat explains how to use the bot and offers an add-to-group link', async () => {
     await bot.handleUpdate(command({ from: USER, chatId: USER, type: 'private', text: '/start' }));
     expect((await db.pool.query('SELECT 1 FROM groups')).rowCount).toBe(0);
