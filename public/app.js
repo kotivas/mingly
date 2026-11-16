@@ -411,7 +411,7 @@ function renderHub() {
         }),
       );
     }
-    screen.append(list, el('p', t('profile.hint'), 'foot'));
+    // screen.append(list, el('p', t('profile.hint'), 'foot'));
   }
   view.replaceChildren(screen);
 }
@@ -696,18 +696,19 @@ function render() {
 function renderLobby() {
   if (!lobby) return;
   const online = lobby.players.filter((p) => p.online);
-  const ready = online.filter((p) => p.ready);
+  // const ready = online.filter((p) => p.ready);
   const mine = lobby.players.find((p) => p.userId === me);
 
   if (lobby.phase === 'playing') {
     g.status.textContent = lobby.match.players.includes(me) ? t('lobby.matchOn') : t('lobby.spectating');
-  } else if (mine?.ready) {
-    g.status.textContent = t('lobby.waiting', { ready: ready.length, online: online.length });
-  } else if (online.length < 2) {
-    g.status.textContent = t('lobby.callFriends', { min: lobby.limits.min });
-  } else {
-    g.status.textContent = t('lobby.pressReady', { min: lobby.limits.min });
   }
+  // } else if (mine?.ready) {
+    // g.status.textContent = t('lobby.waiting', { ready: ready.length, online: online.length });
+  // } else if (online.length < 2) {
+    // g.status.textContent = t('lobby.callFriends', { min: lobby.limits.min });
+  // } else {
+    // g.status.textContent = t('lobby.pressReady', { min: lobby.limits.min });
+  // }
 
   g.list.replaceChildren(
     ...lobby.players.map((p) => {
@@ -797,7 +798,6 @@ function renderVoting() {
 
   g.voteTitle.textContent = t('vote.title');
   g.voteSub.textContent = isVoter ? t('vote.progress', { done, total: voting.players.length }) : t('vote.watching');
-  g.voteHint.textContent = t('vote.hint');
   voteClock(voting);
 
   const games = [...voting.games.filter((x) => x.eligible), ...voting.games.filter((x) => !x.eligible)];
