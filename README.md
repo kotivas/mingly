@@ -1,11 +1,7 @@
 # Mingly
 
 Telegram platform for turn-based mini games played inside group chats.
-Every group has its own room, rating, XP and currency.
-
-Implemented so far: room creation (stage 1), Mini App authorization (stage 2),
-the realtime lobby with Ready (stage 3), the match runner (stage 4) and the Mini App
-game screen (stage 5) and the group rating (stage 6). XP and currency are not used yet.
+Every group has its own room, rating, XP.
 
 ## How it works
 

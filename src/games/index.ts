@@ -1,11 +1,13 @@
 import { GameRegistry } from './plugin.js';
 import { blackjack } from './blackjack/server.js';
 import { tictactoe } from './tictactoe/server.js';
+import { ultimo } from './ultimo/server.js';
 
 /** All games shipped with the platform. Add new games here. */
 export function createDefaultRegistry(): GameRegistry {
   const registry = new GameRegistry();
   registry.register(tictactoe);
   registry.register(blackjack);
+  registry.register(ultimo);
   return registry;
 }
