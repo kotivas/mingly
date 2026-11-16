@@ -39,15 +39,6 @@ export function createBot(deps: BotDeps): Bot {
     return (await deps.members.get(chat.id, ctx.from.id)).isAdmin;
   }
 
-  async function botIsAdmin(ctx: Context): Promise<boolean> {
-    if (!ctx.chat) return false;
-    try {
-      return (await deps.members.get(ctx.chat.id, ctx.me.id)).isAdmin;
-    } catch {
-      return false;
-    }
-  }
-
   async function handleRoom(ctx: Context): Promise<void> {
     const chat = ctx.chat;
     if (!chat) return;
@@ -83,7 +74,6 @@ export function createBot(deps: BotDeps): Bot {
     const url = roomUrl(ctx.me.username, deps.miniAppShortName, group.publicId);
     const kb = new InlineKeyboard().url(MSG.playButton, url);
     let text = created ? MSG.roomCreated : MSG.roomExists;
-    if (!(await botIsAdmin(ctx))) text += `\n\n${MSG.makeMeAdmin}`;
     await ctx.reply(text, { reply_markup: kb });
   }
 
