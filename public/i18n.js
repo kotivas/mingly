@@ -94,7 +94,49 @@ const STRINGS = {
     'bj.hit': 'Взять',
     'bj.stand': 'Хватит',
     'bj.double': 'Удвоить',
+    
+    'ul.kind.skip': 'Пропуск',
+    'ul.kind.reverse': 'Смена направления',
+    'ul.kind.draw2': 'Возьми 2 карты',
+    'ul.kind.wild4': 'Смена цвета +4',
+    'ul.kind.wild': 'Смена цвета',
 
+    'ul.card.wild': '{{value}}',
+    'ul.card.colored': '{{value}}, цвет {{color}}',
+
+    'ul.color.0': 'Красный',
+    'ul.color.1': 'Жёлтый',
+    'ul.color.2': 'Зелёный',
+    'ul.color.3': 'Синий',
+
+    'ul.cards': '{{n}} карт',
+    'ul.player': '{{name}}, {{cards}}',
+    'ul.left': 'Вышел из игры',
+
+    'ul.pts': '{{n}} очков',
+
+    'ul.draw': 'Взять карту',
+    'ul.currentColor': 'Текущий цвет: {{color}}',
+
+    'ul.dir.fwd': 'По часовой стрелке',
+    'ul.dir.back': 'Против часовой стрелки',
+
+    'ul.won': '{{name}} победил!',
+    'ul.youLeft': 'Вы вышли из игры',
+
+    'ul.pass': 'Пас',
+    'ul.hintDrawn': 'Вы уже взяли карту',
+    'ul.hintPass': 'Вы можете пропустить ход',
+    'ul.hintPlay': 'Выберите карту',
+    'ul.hintDraw': 'Возьмите карту',
+
+    'ul.pickColor': 'Выберите цвет',
+    'ul.cancel': 'Отмена',
+
+    'game.watching': 'Вы наблюдаете. Ход: {{names}}',
+    'game.yourTurn': 'Ваш ход',
+    'game.turnOf': 'Ход игрока: {{names}}',
+    
     'err.not_your_turn': 'Сейчас не ваш ход.',
     'err.cell_taken': 'Клетка занята.',
     'err.match_finished': 'Матч уже закончен.',
@@ -218,6 +260,48 @@ const STRINGS = {
     'bj.hit': 'Hit',
     'bj.stand': 'Stand',
     'bj.double': 'Double',
+
+    'ul.kind.skip': 'Skip',
+    'ul.kind.reverse': 'Reverse',
+    'ul.kind.draw2': 'Draw 2',
+    'ul.kind.wild4': 'Wild Draw 4',
+    'ul.kind.wild': 'Wild',
+
+    'ul.card.wild': '{{value}}',
+    'ul.card.colored': '{{color}} {{value}}',
+
+    'ul.color.0': 'Red',
+    'ul.color.1': 'Yellow',
+    'ul.color.2': 'Green',
+    'ul.color.3': 'Blue',
+
+    'ul.cards': '{{n}} cards',
+    'ul.player': '{{name}}, {{cards}}',
+    'ul.left': 'Out of the game',
+
+    'ul.pts': '{{n}} points',
+
+    'ul.draw': 'Draw a card',
+    'ul.currentColor': 'Current color: {{color}}',
+
+    'ul.dir.fwd': 'Clockwise',
+    'ul.dir.back': 'Counterclockwise',
+
+    'ul.won': '{{name}} won!',
+    'ul.youLeft': 'You are out of the game',
+
+    'ul.pass': 'Pass',
+    'ul.hintDrawn': 'You have already drawn a card',
+    'ul.hintPass': 'You can pass your turn',
+    'ul.hintPlay': 'Choose a card to play',
+    'ul.hintDraw': 'Draw a card',
+
+    'ul.pickColor': 'Choose a color',
+    'ul.cancel': 'Cancel',
+
+    'game.watching': 'You are spectating. Turn: {{names}}',
+    'game.yourTurn': 'Your turn',
+    'game.turnOf': "{{names}}'s turn",
 
     'err.not_your_turn': 'It is not your turn.',
     'err.cell_taken': 'That cell is taken.',
