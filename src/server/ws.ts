@@ -192,6 +192,10 @@ export async function registerLobbySocket(
             if (msg.type === 'ready' && typeof msg.ready === 'boolean') {
               const result = opts.hub.setReady(conn, msg.ready);
               if (result !== 'ok') sendJson({ type: 'error', code: result });
+            } else if (msg.type === 'vote' && (msg.game === null || typeof msg.game === 'string')) {
+              // A game id votes for it, null takes the vote back.
+              const result = opts.hub.setVote(conn, msg.game);
+              if (result !== 'ok') sendJson({ type: 'error', code: result });
             } else if (msg.type === 'action') {
               void runMatchCall((m) => m.handleAction(who.groupId, who.user.userId, msg.action));
             } else if (msg.type === 'leave_match') {

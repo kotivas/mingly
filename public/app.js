@@ -908,6 +908,12 @@ function finishHaptic(next) {
 }
 
 function onMatch(next) {
+  // A cancelled match arrives without a view or a clock: keep the last table on screen and only
+  // mark it cancelled. Nothing is on screen for a match this client never saw.
+  if (next.status === 'aborted') {
+    if (!match || match.id !== next.id) return;
+    next = { ...match, status: 'aborted', reason: next.reason, outcome: undefined };
+  }
   // Ignore stale or reordered messages for the same match.
   if (match && match.id === next.id && next.version < match.version) return;
   const isNew = !match || match.id !== next.id;
@@ -925,7 +931,7 @@ function onMatch(next) {
     refreshProfile();
     loadLeaderboard();
   }
-  clockSkew = next.serverTime - Date.now();
+  if (next.status !== 'aborted') clockSkew = next.serverTime - Date.now();
   showToast('');
   render();
 }

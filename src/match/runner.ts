@@ -36,8 +36,11 @@ export interface MatchRunnerDeps {
   pool: pg.Pool;
   hub: LobbyHub;
   games: GameRegistry;
-  /** Game to start in every room (until game voting exists). */
-  gameId: string;
+  /**
+   * Game for rooms that start without a vote (the hub reports `gameId: null` for those).
+   * Rooms with a vote start the game the players picked, so this may be left out.
+   */
+  gameId?: string;
   now?: () => number;
   scheduler?: Scheduler;
   /**
@@ -99,7 +102,7 @@ export class MatchRunner implements MatchPort {
   private readonly pool: pg.Pool;
   private readonly hub: LobbyHub;
   private readonly games: GameRegistry;
-  private readonly gameId: string;
+  private readonly gameId: string | null;
   private readonly now: () => number;
   private readonly scheduler: Scheduler;
   private readonly onMatchFinished: MatchRunnerDeps['onMatchFinished'];
@@ -112,7 +115,7 @@ export class MatchRunner implements MatchPort {
     this.pool = deps.pool;
     this.hub = deps.hub;
     this.games = deps.games;
-    this.gameId = deps.gameId;
+    this.gameId = deps.gameId ?? null;
     this.now = deps.now ?? Date.now;
     this.scheduler = deps.scheduler ?? realScheduler;
     this.onMatchFinished = deps.onMatchFinished;
@@ -121,8 +124,8 @@ export class MatchRunner implements MatchPort {
     this.log = deps.log ?? console;
 
     this.hub.setHandlers({
-      onMatchStart: (groupId, playerIds) => {
-        void this.start(groupId, playerIds);
+      onMatchStart: (groupId, playerIds, gameId) => {
+        void this.start(groupId, playerIds, gameId);
       },
       onConnected: (groupId, userId, conn) => this.sendCurrent(groupId, userId, conn),
     });
@@ -132,18 +135,24 @@ export class MatchRunner implements MatchPort {
   // Lifecycle
   // -------------------------------------------------------------------------
 
-  /** Create and begin a match. Never throws: on failure the room returns to the lobby. */
-  async start(groupId: number, playerIds: number[]): Promise<void> {
+  /**
+   * Create and begin a match of `gameId` (the voted game; null = the runner's default game).
+   * Never throws: on failure the room returns to the lobby.
+   */
+  async start(groupId: number, playerIds: number[], gameId: string | null = null): Promise<void> {
     if (this.stopped) return;
     try {
-      const game = this.games.require(this.gameId);
+      const chosen = gameId ?? this.gameId;
+      if (chosen === null) throw new Error('No game to start: the room gave none and no default is set');
+      const game = this.games.require(chosen);
       const { minPlayers, maxPlayers } = game.manifest;
       if (playerIds.length < minPlayers || playerIds.length > maxPlayers) {
         throw new Error(`Game ${game.manifest.id} cannot start with ${playerIds.length} players`);
       }
 
       const seed = randomInt(0, SEED_LIMIT);
-      const state = game.init(playerIds.map(String), this.ctx(seed, 0));
+      // Step -1, so that init and the first action (which runs at version 0) do not share a random stream.
+      const state = game.init(playerIds.map(String), this.ctx(seed, -1));
       const deadline = game.getTurn(state).deadline;
       const id = await withTx(this.pool, (db) =>
         insertMatch(db, {
