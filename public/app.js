@@ -412,7 +412,7 @@ function renderHub() {
         }),
       );
     }
-    // screen.append(list, el('p', t('profile.hint'), 'foot'));
+    screen.append(list);
   }
   view.replaceChildren(screen);
 }
@@ -696,12 +696,14 @@ function render() {
 
 function renderLobby() {
   if (!lobby) return;
-  const online = lobby.players.filter((p) => p.online);
+  // const online = lobby.players.filter((p) => p.online);
   // const ready = online.filter((p) => p.ready);
   const mine = lobby.players.find((p) => p.userId === me);
 
   if (lobby.phase === 'playing') {
     g.status.textContent = lobby.match.players.includes(me) ? t('lobby.matchOn') : t('lobby.spectating');
+  } else {
+    g.status.textContent = t('');
   }
   // } else if (mine?.ready) {
     // g.status.textContent = t('lobby.waiting', { ready: ready.length, online: online.length });
