@@ -23,11 +23,9 @@ const STATUS_KEY = {
   left: 'bj.left',
 };
 
-const RESULT_KEY = { win: 'bj.win', lose: 'bj.lose', push: 'bj.push', blackjack: 'bj.resultBlackjack' };
-
-/** app.js waits this long after the match ends before it shows the win screen, so the last
- *  dealer reveal and the pause after it are seen first. */
-export const resultDelayMs = 4000;
+/** app.js waits this long after the match ends before it shows the result screen. The player can
+ *  hide that screen and look at the table, so it does not wait for the last reveal. */
+export const resultDelayMs = 600;
 
 /** How long the settled table stays on screen after the dealer's cards are shown. */
 const REVEAL_PAUSE_MS = 3000;
@@ -139,11 +137,16 @@ function totalNode(value, key, className, anim) {
 
 // --- Blocks -----------------------------------------------------------------
 
-// Round result (shown while the settled table is on screen) wins over the live status.
-// No text for "your turn" or "stand": the blinking avatar already says who acts.
-function statusText(seat) {
-  if (seat.result) return `${t(RESULT_KEY[seat.result])} ${signed(seat.delta)}`;
-  return STATUS_KEY[seat.status] ? t(STATUS_KEY[seat.status]) : '';
+// Under a seat: the live status (bust, blackjack, ...) and, for my own tile, the change in chips
+// in the last round, +10 / -10, which stays for the whole next round. Other players get the
+// settle animation instead. No text for "your turn" or "stand": the blinking ring says who acts.
+function statusNode(seat, view, className, withDelta) {
+  const node = el('div', '', className);
+  const status = STATUS_KEY[seat.status] ? t(STATUS_KEY[seat.status]) : '';
+  if (status) node.append(el('span', status));
+  const last = view.previous?.seats.find((s) => s.id === seat.id);
+  if (withDelta && last) node.append(el('span', signed(last.delta), last.delta > 0 ? 'bj-delta pos' : last.delta < 0 ? 'bj-delta neg' : 'bj-delta'));
+  return node;
 }
 
 // Once the match is over the stake is already settled into the chips.
@@ -158,16 +161,97 @@ function seatClasses(base, seat, view) {
   return classes.join(' ');
 }
 
-function playerBlock(seat, view, ctx) {
+// What the settle animation of a seat needs, or null when it is not played: only when the settled
+// table is painted for the first time and the seat won or lost chips.
+function seatSettle(seat, view, anim) {
+  const betKey = `bet|${seat.id}`;
+  const stake = anim.prev.get(betKey);
+  // Remember the stake of the round in play; the settled table keeps it until the next round.
+  const known = seat.bet > 0 ? seat.bet : stake;
+  if (known !== undefined) anim.next.set(betKey, known);
+
+  if (!view.settled || !anim.animate) return null;
+  const last = view.previous?.seats.find((s) => s.id === seat.id);
+  if (!last || last.delta === 0) return null;
+  const key = `settle|${anim.round}|${seat.id}`;
+  const seen = anim.prev.has(key);
+  anim.next.set(key, '1');
+  if (seen) return null;
+  return { from: seat.chips - last.delta, to: seat.chips, delta: last.delta, stake: stake ?? Math.abs(last.delta) };
+}
+
+function playerBlock(seat, view, ctx, anim, jobs) {
   const label = ctx.name(seat.id);
   const block = el('div', '', seatClasses('bj-player', seat, view));
+  const settle = seatSettle(seat, view, anim);
   const money = el('div', '', 'bj-money');
-  money.append(el('span', String(seat.chips), 'bj-chips'), betBadge(seat, view));
-  block.append(makeAvatar(ctx, seat.id, label), el('div', label, 'bj-name'), money, el('div', statusText(seat), 'bj-status'));
+  // Until the animation runs the seat still shows the old chips and the stake.
+  const chips = el('span', String(settle ? settle.from : seat.chips), 'bj-chips');
+  const bet = settle ? el('span', String(settle.stake), 'bj-bet') : betBadge(seat, view);
+  money.append(chips, bet);
+  if (settle) jobs.push({ chips, bet, ...settle });
+  block.append(makeAvatar(ctx, seat.id, label), el('div', label, 'bj-name'), money, statusNode(seat, view, 'bj-status', false));
   return block;
 }
 
-// The dealer is just cards and a total, like the reference; no label, no panel.
+// The stake turns into the signed result, slides into the chips and the chips roll to the new
+// value, tinted green or red for a moment.
+function rollNumber(node, from, to, ms) {
+  const start = performance.now();
+  const frame = (now) => {
+    const k = Math.min(1, (now - start) / ms);
+    node.textContent = String(Math.round(from + (to - from) * (1 - (1 - k) ** 3)));
+    if (k < 1 && node.isConnected) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+function runSettle({ chips, bet, from, to, delta }) {
+  if (!chips.isConnected) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) {
+    chips.textContent = String(to);
+    bet.remove();
+    return;
+  }
+
+  const tint = delta > 0 ? 'var(--ready)' : 'var(--danger)';
+  bet.textContent = signed(delta);
+  bet.classList.add(delta > 0 ? 'pos' : 'neg');
+  bet.animate([{ transform: 'scale(0.9)' }, { transform: 'scale(1.16)', offset: 0.6 }, { transform: 'scale(1)' }], {
+    duration: 300,
+    easing: 'cubic-bezier(0.32, 1.28, 0.5, 1)',
+  });
+
+  const a = bet.getBoundingClientRect();
+  const b = chips.getBoundingClientRect();
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+  const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  const FLY_DELAY = 340;
+  const FLY_MS = 460;
+  bet.animate(
+    [
+      { transform: 'translate(0, 0) scale(1)', opacity: 1, filter: 'blur(0px)' },
+      { transform: `translate(${dx}px, ${dy}px) scale(0.55)`, opacity: 0, filter: 'blur(3px)' },
+    ],
+    { duration: FLY_MS, delay: FLY_DELAY, easing: 'cubic-bezier(0.5, 0, 0.2, 1)', fill: 'forwards' },
+  );
+
+  // The chips react as the stake lands in them.
+  setTimeout(() => {
+    if (!chips.isConnected) return;
+    rollNumber(chips, from, to, 650);
+    chips.animate(
+      [
+        { color: tint, transform: 'scale(1.16)', offset: 0 },
+        { color: tint, transform: 'scale(1.08)', offset: 0.55 },
+        { transform: 'scale(1)', offset: 1 },
+      ],
+      { duration: 900, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+    );
+  }, FLY_DELAY + FLY_MS - 120);
+}
+
 function dealerBlock(view, anim) {
   const block = el('div', '', 'bj-dealer');
   block.setAttribute('aria-label', t('bj.dealer'));
@@ -184,13 +268,13 @@ function meBlock(seat, view, ctx, anim) {
   const block = el('div', '', 'bj-me');
 
   const tile = el('div', '', seatClasses('bj-tile', seat, view));
-  tile.append(el('div', statusText(seat), 'bj-tile-label'));
+  tile.append(statusNode(seat, view, 'bj-tile-label', true));
   if (seat.total !== null) {
     const level = seat.total > 21 ? ' bust' : seat.total === 21 ? ' top' : '';
     tile.append(totalNode(seat.total, 'me', `bj-mytotal${level}`, anim));
   }
   const money = el('div', '', 'bj-money');
-  money.append(makeAvatar(ctx, seat.id, label), el('span', String(seat.chips), 'bj-tile-chips'), betBadge(seat, view));
+  money.append(el('span', String(seat.chips), 'bj-tile-chips'), betBadge(seat, view));
   tile.append(money);
   tile.setAttribute('aria-label', `${label} (${t('group.you')})`);
 
@@ -219,12 +303,13 @@ function actionsBlock(me, canAct, send) {
 // --- Settled table ------------------------------------------------------------
 
 // The table as it stood when the last round was settled: dealer's full hand, every seat's
-// final hand and its result. Chips in `view` are already paid out.
+// final hand. Chips in `view` are already paid out.
 function settled(view, round) {
   const prev = view.previous;
   const byId = new Map(prev.seats.map((s) => [s.id, s]));
   return {
     ...view,
+    settled: true,
     round,
     turn: null,
     dealer: prev.dealer,
@@ -232,7 +317,7 @@ function settled(view, round) {
     seats: view.seats.map((s) => {
       const p = byId.get(s.id);
       return p
-        ? { ...s, bet: 0, hand: p.hand, total: p.total, result: p.result, delta: p.delta }
+        ? { ...s, bet: 0, hand: p.hand, total: p.total, status: p.result === 'blackjack' ? 'blackjack' : p.total > 21 ? 'bust' : 'stood' }
         : { ...s, bet: 0, hand: [], total: null };
     }),
   };
@@ -245,12 +330,13 @@ function paint(host, ctx) {
   const me = view.you === null ? undefined : view.seats.find((s) => s.id === view.you);
   const others = view.seats.filter((s) => s !== me);
   const anim = createAnim(host, view);
+  const jobs = [];
 
   const nodes = [];
   nodes.push(el('div', t('bj.round', { n: view.round, total: view.totalRounds }), 'muted small center'));
 
   const players = el('div', '', 'bj-players');
-  for (const seat of others) players.append(playerBlock(seat, view, ctx));
+  for (const seat of others) players.append(playerBlock(seat, view, ctx, anim, jobs));
   nodes.push(players);
 
   nodes.push(dealerBlock(view, anim));
@@ -261,8 +347,10 @@ function paint(host, ctx) {
   host.classList.add('bj-table');
   host.replaceChildren(...nodes);
 
-// Time the dealer's cards need to finish flipping and dealing.
-  return anim.animate && anim.count > 0 ? Math.min(anim.count * STAGGER_MS, MAX_DELAY_MS) + CARD_ANIM_MS : 0;
+  // Time the dealer's cards need to finish flipping and dealing; the chips settle after that.
+  const ms = anim.animate && anim.count > 0 ? Math.min(anim.count * STAGGER_MS, MAX_DELAY_MS) + CARD_ANIM_MS : 0;
+  if (jobs.length > 0) setTimeout(() => jobs.forEach(runSettle), ms + 150);
+  return ms;
 }
 
 export function render(host, ctx) {

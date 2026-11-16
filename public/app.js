@@ -491,7 +491,6 @@ function buildGroupView() {
   g.lobby = el('div', undefined, 'screen');
   g.lobby.append(g.head, g.me, g.roomTitle, g.list, g.status, g.boardTitle, g.leaders);
 
-  g.turn = el('div', '', 'turn');
   g.timer = el('div', '', 'timer muted');
   g.board = el('div', undefined, 'board');
   g.toast = el('div', '', 'toast');
@@ -501,7 +500,7 @@ function buildGroupView() {
   g.back.addEventListener('click', onBackClick);
   g.game = el('div', undefined, 'screen');
   g.game.hidden = true;
-  g.game.append(g.turn, g.timer, g.board, g.toast, g.resign, g.back);
+  g.game.append(g.timer, g.board, g.toast, g.resign, g.back);
 
   ui.views.group.replaceChildren(g.lobby, g.game);
 }
@@ -866,10 +865,15 @@ function syncEnd() {
   endTimer = setTimeout(showEnd, GAMES[match.gameId]?.resultDelayMs ?? 600);
 }
 
-function hideEnd() {
+// `animate` is for the player closing the message; teardown (new match, leaving) removes it at once.
+function hideEnd(animate = false) {
   clearTimeout(endTimer);
-  endNode?.remove();
+  const node = endNode;
   endNode = null;
+  if (!node) return;
+  if (!animate || reduceMotion()) return node.remove();
+  node.classList.add('leaving');
+  setTimeout(() => node.remove(), 300);
 }
 
 function countUp(node, from, to, ms = 900) {
@@ -907,12 +911,15 @@ function showEnd() {
   }
 
   const back = el('button', t('game.back'));
-  back.addEventListener('click', onBackClick);
+  back.addEventListener('click', () => {
+    hideEnd(true);
+    onBackClick();
+  });
   card.append(back);
   overlay.append(card);
   // A tap outside the card closes the message and leaves the final table with its Back button.
   overlay.addEventListener('click', (ev) => {
-    if (ev.target === overlay) hideEnd();
+    if (ev.target === overlay) hideEnd(true);
   });
 
   endNode = overlay;
@@ -923,16 +930,8 @@ function renderGame() {
   const isPlayer = match.seat !== null;
   const active = match.status === 'active';
   const myTurn = active && match.turn.active.includes(me);
-  const turnNames = match.turn.active.map(nameOf).join(', ');
 
-  if (!active) {
-    g.turn.textContent = '';
-  } else if (!isPlayer) {
-    g.turn.textContent = t('game.watching', { names: turnNames });
-  } else {
-    g.turn.textContent = myTurn ? t('game.yourTurn') : t('game.turnOf', { names: turnNames });
-  }
-  g.turn.classList.toggle('mine', myTurn);
+  // No turn text: the table shows whose turn it is. Only the timer stays above it.
   if (myTurn && !wasMyTurn) haptic.tap();
   wasMyTurn = myTurn;
   renderTimer();

@@ -106,6 +106,31 @@
 
 /* Cards ----------------------------------------------------------------- */
 
+/* Blackjack table. Only mingy tokens from app.css; works in both light and dark theme.
+   The table fills the screen: players on top, dealer in the middle, my hand at the bottom.
+   Replaces the old .bj-* rules. */
+
+.bj-table {
+  /* Height taken by everything around the board (turn line, timer, resign button, paddings).
+     Tune this one number if the table ends up too tall or too short. */
+  --bj-chrome: 230px;
+  --dealer-cw: clamp(48px, min(18vw, 10dvh), 80px);
+  --mine-cw: clamp(56px, min(22vw, 12dvh), 96px);
+
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: calc(var(--tg-viewport-stable-height, 100dvh) - var(--bj-chrome) - var(--safe-top) - var(--safe-bottom));
+}
+
+/* In a match the Ready button is gone, so the screen needs less room for the floating layer
+   than the 176px app.css reserves: only the tab bar is left. */
+.screen:has(> .bj-table) {
+  padding-bottom: calc(96px + var(--safe-bottom));
+}
+
+/* Cards ----------------------------------------------------------------- */
+
 .bj-card {
   --cw: var(--dealer-cw);
   position: relative;
@@ -184,9 +209,13 @@
   opacity: 0.45;
 }
 
-.bj-player.active .av,
-.bj-tile.active .av {
+.bj-player.active .av {
   box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--accent);
+}
+
+/* My seat has no avatar any more: my tile carries the "your turn" ring. */
+.bj-tile.active {
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .bj-name {
@@ -229,8 +258,42 @@
   font-variant-numeric: tabular-nums;
 }
 
+.bj-bet.pos {
+  background: var(--accent-tint);
+  background: color-mix(in srgb, var(--ready) 20%, transparent);
+  color: var(--ready);
+}
+
+.bj-bet.neg {
+  background: var(--accent-tint);
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
+}
+
 .bj-bet:empty {
   display: none;
+}
+
+.bj-status,
+.bj-tile-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* The change in chips in the last round; stays for the whole next round. */
+.bj-delta {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bj-delta.pos {
+  color: var(--ready);
+}
+
+.bj-delta.neg {
+  color: var(--danger);
 }
 
 .bj-status {
@@ -337,10 +400,6 @@
   color: var(--danger);
 }
 
-.bj-tile .av {
-  --size: 28px;
-}
-
 .bj-tile-chips {
   font-size: 17px;
   font-weight: 600;
@@ -403,6 +462,12 @@
   }
 }
 
+@keyframes bj-tile-turn {
+  50% {
+    box-shadow: 0 0 0 2px var(--accent), 0 0 0 7px var(--accent-tint);
+  }
+}
+
 @keyframes bj-turn {
   50% {
     box-shadow: 0 0 0 2px var(--ground), 0 0 0 7px var(--accent-tint);
@@ -423,9 +488,12 @@
   animation: bj-pop 0.3s var(--spring);
 }
 
-.bj-player.active .av,
-.bj-tile.active .av {
+.bj-player.active .av {
   animation: bj-turn 1.6s ease-in-out infinite;
+}
+
+.bj-tile.active {
+  animation: bj-tile-turn 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -434,7 +502,7 @@
   .bj-total.pop,
   .bj-mytotal.pop,
   .bj-player.active .av,
-  .bj-tile.active .av {
+  .bj-tile.active {
     animation: none;
   }
 }

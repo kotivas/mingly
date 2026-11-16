@@ -710,7 +710,6 @@ button.secondary.danger {
   font-weight: 700;
   color: #30d158;
   font-variant-numeric: tabular-nums;
-  animation: end-delta 0.5s var(--spring) 0.9s backwards;
 }
 
 .end-delta.down {
@@ -736,6 +735,29 @@ button.secondary.danger {
   color: rgba(255, 255, 255, 0.6);
 }
 
+/* Closing: the dim fades out and the card sinks a little. */
+.end.leaving {
+  pointer-events: none;
+  animation: end-out 0.28s ease-in forwards;
+}
+
+.end.leaving .end-card {
+  animation: end-card-out 0.28s ease-in forwards;
+}
+
+@keyframes end-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes end-card-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+}
+
 @keyframes end-fade {
   from {
     opacity: 0;
@@ -749,17 +771,9 @@ button.secondary.danger {
   }
 }
 
-@keyframes end-delta {
-  from {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .end,
-  .end-card,
-  .end-delta {
+  .end-card {
     animation: none;
   }
 }
