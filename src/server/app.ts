@@ -65,7 +65,8 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     async (req, reply) => {
       const photo = await deps.groupPhotos?.get(req.params.publicId);
       // 204 rather than 404: a group without a photo is normal and should not log a browser error.
-      if (!photo) return reply.code(204).send();
+      // Short cache: a photo that appears (or a hiccup that passes) should show up soon.
+      if (!photo) return reply.code(204).header('cache-control', 'private, max-age=60').send();
       return reply
         .header('content-type', photo.type)
         .header('cache-control', 'private, max-age=3600')

@@ -98,7 +98,7 @@ function avatar({ key, name, photoUrl, crown = false }, size = '') {
   if (typeof photoUrl === 'string' && (photoUrl.startsWith('https://') || photoUrl.startsWith('/api/group-photo/'))) {
     const img = el('img');
     img.alt = '';
-    img.loading = 'lazy';
+    img.decoding = 'async';
     img.referrerPolicy = 'no-referrer';
     img.src = photoUrl;
     img.addEventListener('error', () => img.remove());
@@ -169,24 +169,34 @@ function stateBox(message, title, onRetry) {
 
 // --- Themes and language ---------------------------------------------------
 
-function storedTheme() {
+// The theme setting is 'light', 'dark' or 'system', the default, which follows the device. Only a
+// choice of light or dark is stored. With 'system' the device is asked again at every launch, every
+// time the app comes back to the front, and whenever the device switches.
+const deviceDark = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+let themeMode = 'system';
+
+function storedThemeMode() {
   try {
     const v = localStorage.getItem(THEME_KEY);
-    return v === 'light' || v === 'dark' ? v : null;
+    return v === 'light' || v === 'dark' ? v : 'system';
   } catch {
-    return null;
+    return 'system';
   }
 }
 
-function currentTheme() {
-  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+function resolveTheme(mode) {
+  if (mode === 'light' || mode === 'dark') return mode;
+  return deviceDark?.matches ? 'dark' : 'light';
 }
 
-function applyTheme(theme, save = false) {
+function applyTheme(mode, save = false) {
+  themeMode = mode;
+  const theme = resolveTheme(mode);
   document.documentElement.dataset.theme = theme;
   if (save) {
     try {
-      localStorage.setItem(THEME_KEY, theme);
+      if (mode === 'system') localStorage.removeItem(THEME_KEY);
+      else localStorage.setItem(THEME_KEY, mode);
     } catch {
       // Without storage the choice lasts until the app closes.
     }
@@ -201,10 +211,20 @@ function applyTheme(theme, save = false) {
   }
 }
 
+/** Ask the device again; only the 'system' setting follows it. */
+function followDevice() {
+  if (themeMode === 'system') applyTheme('system');
+}
+
+deviceDark?.addEventListener?.('change', followDevice);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) followDevice();
+});
+
 // --- Segmented control -----------------------------------------------------
 
-function segmented(options, value, onChange) {
-  const box = el('div', undefined, 'seg');
+function segmented(options, value, onChange, { iconOnly = false } = {}) {
+  const box = el('div', undefined, iconOnly ? 'seg icons' : 'seg');
   box.setAttribute('role', 'radiogroup');
   box.style.setProperty('--n', String(options.length));
   box.style.setProperty('--i', String(Math.max(0, options.findIndex((o) => o.value === value))));
@@ -214,8 +234,13 @@ function segmented(options, value, onChange) {
     btn.type = 'button';
     btn.setAttribute('role', 'radio');
     btn.setAttribute('aria-checked', String(o.value === value));
-    if (o.icon) btn.append(icon(o.icon, 16));
-    btn.append(el('span', o.label));
+    if (o.icon) btn.append(icon(o.icon, iconOnly ? 18 : 16));
+    if (iconOnly) {
+      btn.setAttribute('aria-label', o.label);
+      btn.title = o.label;
+    } else {
+      btn.append(el('span', o.label));
+    }
     btn.addEventListener('click', () => {
       if (box.style.getPropertyValue('--i') === String(i)) return;
       box.style.setProperty('--i', String(i));
@@ -424,25 +449,36 @@ function renderSettings() {
   head.append(el('h1', t('tab.settings')));
 
   const list = el('ul', undefined, 'list settings');
-  const settingRow = (iconName, label, control) => {
+  const settingRow = (iconName, label, control, sub) => {
     const li = el('li');
     const tile = el('span', undefined, 'icon-tile');
     tile.append(icon(iconName, 18));
-    li.append(tile, el('div', label, 'row-main'), control);
+    const main = el('div', undefined, 'row-main');
+    main.append(el('div', label));
+    if (sub) main.append(sub);
+    li.append(tile, main, control);
     return li;
   };
+  const themeNames = { light: t('theme.light'), dark: t('theme.dark'), system: t('theme.system') };
+  const themeSub = el('div', themeNames[themeMode], 'row-sub');
   list.append(
     settingRow(
       'sun-moon',
       t('settings.theme'),
       segmented(
         [
-          { value: 'light', label: t('theme.light'), icon: 'sun' },
-          { value: 'dark', label: t('theme.dark'), icon: 'moon' },
+          { value: 'light', label: themeNames.light, icon: 'sun' },
+          { value: 'dark', label: themeNames.dark, icon: 'moon' },
+          { value: 'system', label: themeNames.system, icon: 'smartphone' },
         ],
-        currentTheme(),
-        (value) => applyTheme(value, true),
+        themeMode,
+        (value) => {
+          applyTheme(value, true);
+          themeSub.textContent = themeNames[value];
+        },
+        { iconOnly: true },
       ),
+      themeSub,
     ),
     settingRow(
       'languages',
@@ -527,6 +563,64 @@ function buildGroupView() {
   ui.views.group.replaceChildren(g.lobby, g.vote, g.game);
 }
 
+// --- Skeleton placeholders ---------------------------------------------------
+// Grey shapes with the size of what is loading, so that the screen does not jump when the data
+// arrives. They shimmer until reduced motion is asked for.
+
+const SK_WIDTHS = [58, 44, 66, 52, 38];
+
+function sk(className, width) {
+  const node = el('span', undefined, `sk ${className}`);
+  if (width) node.style.width = `${width}%`;
+  return node;
+}
+
+/** `count` placeholder rows for a list; `rank` adds the place number of the leaderboard. */
+function skeletonRows(count, { rank = false, small = false } = {}) {
+  return Array.from({ length: count }, (_, i) => {
+    const li = el('li', undefined, 'sk-row');
+    li.setAttribute('aria-hidden', 'true');
+    const main = el('div', undefined, 'row-main');
+    main.append(sk('sk-line', SK_WIDTHS[i % SK_WIDTHS.length]), sk('sk-line sm', SK_WIDTHS[(i + 2) % SK_WIDTHS.length] - 14));
+    if (rank) li.append(sk('sk-rank'));
+    li.append(sk(small ? 'sk-av sm' : 'sk-av'), main, sk('sk-end'));
+    return li;
+  });
+}
+
+/** The group screen before anything has loaded: header, own row, players and leaderboard. */
+function lobbySkeleton() {
+  const screen = el('div', undefined, 'screen');
+  screen.setAttribute('aria-busy', 'true');
+
+  const head = el('header', undefined, 'head');
+  const title = el('div', undefined, 'sk-stack');
+  title.append(sk('sk-title'), sk('sk-line sm', 70));
+  head.append(sk('sk-tile'), title);
+
+  const me = el('section', undefined, 'group me-row');
+  const left = el('div', undefined, 'me-left');
+  const who = el('div', undefined, 'sk-stack');
+  who.append(sk('sk-line', 90), sk('sk-line sm', 60));
+  left.append(sk('sk-av'), who);
+  const right = el('div', undefined, 'me-right sk-stack');
+  right.append(sk('sk-figure'), sk('sk-line sm', 100));
+  me.append(left, right);
+
+  const sect = () => {
+    const h = el('h2', undefined, 'sect');
+    h.append(sk('sk-sect'));
+    return h;
+  };
+  const players = el('ul', undefined, 'list players');
+  players.append(...skeletonRows(4));
+  const board = el('ul', undefined, 'list leaders');
+  board.append(...skeletonRows(3, { rank: true, small: true }));
+
+  screen.append(head, me, sect(), players, sect(), board);
+  return screen;
+}
+
 function closeRoom() {
   clearTimeout(reconnectTimer);
   reconnectTimer = null;
@@ -555,8 +649,7 @@ async function openGroup(publicId, title = '') {
   group = { publicId, title };
   if (isNew) renderTabbar();
   g.lobby = null;
-  ui.views.group.replaceChildren(el('div', undefined, 'screen skeleton-screen'));
-  ui.views.group.firstChild.append(el('div', undefined, 'skeleton'));
+  ui.views.group.replaceChildren(lobbySkeleton());
   showTab('group', { silent: true });
   updateBar();
   if (isNew) enter(ui.tabs.querySelector('[data-tab="group"]'), { from: 'scale' });
@@ -581,6 +674,10 @@ async function openGroup(publicId, title = '') {
   group.title = profile.group.title;
   renderHeader();
   renderMe();
+  // Placeholders until the room state and the leaderboard arrive.
+  g.list.replaceChildren(...skeletonRows(4));
+  g.boardTitle.hidden = false;
+  g.leaders.replaceChildren(...skeletonRows(3, { rank: true, small: true }));
   connect();
   enter(g.lobby);
 }
@@ -846,6 +943,10 @@ async function loadLeaderboard() {
     renderLeaderboard(leaders);
     renderLobby();
     renderMe();
+  } else if (g.leaders?.querySelector('.sk-row')) {
+    // The leaderboard could not be loaded: do not leave the placeholders shimmering for ever.
+    g.leaders.replaceChildren();
+    g.boardTitle.hidden = true;
   }
 }
 
@@ -867,7 +968,6 @@ function renderLeaderboard(players) {
       return row({
         lead: [el('span', String(i + 1), 'rank'), avatar({ key: p.userId, name, photoUrl: p.photoUrl, crown: p.userId === leaderId }, 'sm')],
         title: name,
-        notes: mine ? [{ text: t('group.you') }] : [],
         sub,
         end: String(p.rating),
         endClass: 'score',
@@ -1204,8 +1304,8 @@ function fit() {
 }
 
 async function main() {
-  const stored = storedTheme();
-  applyTheme(stored ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  applyTheme(storedThemeMode());
+  tg?.onEvent?.('themeChanged', followDevice);
   initLang(tg?.initDataUnsafe?.user?.language_code);
 
   if (!tg || !tg.initData) {

@@ -756,6 +756,11 @@ button.secondary.danger {
   font-weight: 600;
 }
 
+/* Icons only: three options fit next to the setting's name. */
+.seg.icons .seg-btn {
+  padding: 0 14px;
+}
+
 /* Messages ----------------------------------------------------------- */
 
 .state {
@@ -783,10 +788,118 @@ button.secondary.danger {
 }
 
 .skeleton {
+  position: relative;
   height: 160px;
   border-radius: var(--radius);
   background: var(--surface);
   opacity: 0.6;
+  overflow: hidden;
+}
+
+/* Skeleton placeholders ---------------------------------------------------- */
+
+.sk {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 7px;
+  background: var(--fill);
+}
+
+/* A soft band of light sweeps over every shape. */
+.sk::after,
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 8%, transparent), transparent);
+  animation: sk-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes sk-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.sk-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sk-stack.me-right {
+  align-items: flex-end;
+}
+
+.sk-av {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.sk-av.sm {
+  width: 32px;
+  height: 32px;
+}
+
+.sk-tile {
+  width: 52px;
+  height: 52px;
+  border-radius: 24%;
+}
+
+.sk-title {
+  width: 170px;
+  max-width: 100%;
+  height: 24px;
+  border-radius: 9px;
+}
+
+.sk-figure {
+  width: 64px;
+  height: 26px;
+  border-radius: 9px;
+}
+
+.sk-line {
+  width: 60%;
+  height: 15px;
+}
+
+.sk-line.sm {
+  height: 11px;
+}
+
+.row-main > .sk-line + .sk-line {
+  margin-top: 8px;
+}
+
+.sk-end {
+  width: 48px;
+  height: 14px;
+}
+
+.sk-rank {
+  width: 24px;
+  height: 15px;
+}
+
+.sk-sect {
+  display: inline-block;
+  width: 96px;
+  height: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk::after,
+  .skeleton::after {
+    animation: none;
+    display: none;
+  }
 }
 
 [hidden] {

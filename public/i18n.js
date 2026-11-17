@@ -17,6 +17,7 @@ const STRINGS = {
     'settings.language': 'Язык',
     'theme.light': 'Светлая',
     'theme.dark': 'Тёмная',
+    'theme.system': 'Как на устройстве',
 
     'group.members': { one: '{n} участник', few: '{n} участника', many: '{n} участников', other: '{n} участника' },
     'group.online': '{n} в сети',
@@ -47,6 +48,7 @@ const STRINGS = {
     'vote.progress': 'Проголосовали {done} из {total}',
     'vote.watching': 'Игроки выбирают игру, вы наблюдаете',
     'vote.needs': 'Нужно: {range}',
+    'vote.beta': 'бета',
     'err.voting_in_progress': 'Идёт голосование за игру',
     'lobby.ready': 'Готов',
     'lobby.notReady': 'Не готов',
@@ -183,6 +185,7 @@ const STRINGS = {
     'settings.language': 'Language',
     'theme.light': 'Light',
     'theme.dark': 'Dark',
+    'theme.system': 'Same as device',
 
     'group.members': { one: '{n} member', other: '{n} members' },
     'group.online': '{n} online',
@@ -213,6 +216,7 @@ const STRINGS = {
     'vote.progress': '{done} of {total} voted',
     'vote.watching': 'The players are choosing a game, you are watching',
     'vote.needs': 'Needs: {range}',
+    'vote.beta': 'beta',
     'err.voting_in_progress': 'A game vote is on',
     'lobby.ready': 'Ready',
     'lobby.notReady': 'Not ready',

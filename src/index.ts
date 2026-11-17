@@ -64,7 +64,7 @@ const app = await buildServer({
   auth,
   hub,
   matches: runner,
-  groupPhotos: createGroupPhotos({ pool, api, botToken: config.botToken }),
+  groupPhotos: createGroupPhotos({ pool, api, botToken: config.botToken, log: (message) => console.warn(message) }),
   publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
   logger: true,
 });
