@@ -87,6 +87,26 @@ describe.skipIf(!TEST_DATABASE_URL)('HTTP API (postgres)', () => {
     expect(forged.statusCode).toBe(401);
   });
 
+  it('GET /api/group-photo serves the image with safe headers, 204 when there is none', async () => {
+    const photo = Buffer.from([0xff, 0xd8, 0xff, 1]);
+    const withPhotos = await buildServer({
+      auth: new AuthService({ pool: db.pool, members, botToken: TEST_BOT_TOKEN, sessionSecret: 'k'.repeat(40), sessionTtlSec: 60, initDataMaxAgeSec: 60 }),
+      hub: new LobbyHub({ limits: { min: 2, max: 2 } }),
+      groupPhotos: { get: async (id) => (id === publicId ? { type: 'image/jpeg', data: photo } : null) },
+      publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
+    });
+    const ok = await withPhotos.inject({ method: 'GET', url: `/api/group-photo/${publicId}` });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.headers['content-type']).toBe('image/jpeg');
+    expect(ok.headers['x-content-type-options']).toBe('nosniff');
+    expect(ok.rawPayload.equals(photo)).toBe(true);
+    expect((await withPhotos.inject({ method: 'GET', url: '/api/group-photo/unknownRoom1' })).statusCode).toBe(204);
+    expect((await withPhotos.inject({ method: 'GET', url: '/api/group-photo/a%20b' })).statusCode).toBe(400);
+    // Without a photo source the route answers 204 rather than failing.
+    expect((await app.inject({ method: 'GET', url: `/api/group-photo/${publicId}` })).statusCode).toBe(204);
+    await withPhotos.close();
+  });
+
   it('POST /api/auth accepts an explicit room and still checks membership', async () => {
     const noParam = buildInitData({ startParam: null });
     const res = await app.inject({ method: 'POST', url: '/api/auth', payload: { initData: noParam, room: publicId } });

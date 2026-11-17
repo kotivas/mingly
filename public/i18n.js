@@ -31,9 +31,9 @@ const STRINGS = {
     'group.ready': 'готов',
 
     'record.none': 'Ещё не играли',
-    'record.wins': { one: '{n} победа', few: '{n} победы', many: '{n} побед', other: '{n} победы' },
     'record.games': { one: '{n} игра', few: '{n} игры', many: '{n} игр', other: '{n} игры' },
-    'record.summary': '{wins}, {games}',
+    'record.winRate': '{n}% побед',
+    'record.summary': '{games} • {rate}',
     'record.noGames': 'Пока без игр',
 
     'lobby.connecting': 'Подключаемся…',
@@ -101,27 +101,27 @@ const STRINGS = {
     'ul.kind.wild4': 'Смена цвета +4',
     'ul.kind.wild': 'Смена цвета',
 
-    'ul.card.wild': '{{value}}',
-    'ul.card.colored': '{{value}}, цвет {{color}}',
+    'ul.card.wild': '{value}',
+    'ul.card.colored': '{value}, цвет {color}',
 
     'ul.color.0': 'Красный',
     'ul.color.1': 'Жёлтый',
     'ul.color.2': 'Зелёный',
     'ul.color.3': 'Синий',
 
-    'ul.cards': '{{n}} карт',
-    'ul.player': '{{name}}, {{cards}}',
+    'ul.cards': '{n} карт',
+    'ul.player': '{name}, {cards}',
     'ul.left': 'Вышел из игры',
 
-    'ul.pts': '{{n}} очков',
+    'ul.pts': '{n} очков',
 
     'ul.draw': 'Взять карту',
-    'ul.currentColor': 'Текущий цвет: {{color}}',
+    'ul.currentColor': 'Текущий цвет: {color}',
 
     'ul.dir.fwd': 'По часовой стрелке',
     'ul.dir.back': 'Против часовой стрелки',
 
-    'ul.won': '{{name}} победил!',
+    'ul.won': '{name} победил!',
     'ul.youLeft': 'Вы вышли из игры',
 
     'ul.pass': 'Пас',
@@ -133,9 +133,9 @@ const STRINGS = {
     'ul.pickColor': 'Выберите цвет',
     'ul.cancel': 'Отмена',
 
-    'game.watching': 'Вы наблюдаете. Ход: {{names}}',
+    'game.watching': 'Вы наблюдаете. Ход: {names}',
     'game.yourTurn': 'Ваш ход',
-    'game.turnOf': 'Ход игрока: {{names}}',
+    'game.turnOf': 'Ход игрока: {names}',
     
     'err.not_your_turn': 'Сейчас не ваш ход.',
     'err.cell_taken': 'Клетка занята.',
@@ -197,9 +197,9 @@ const STRINGS = {
     'group.ready': 'ready',
 
     'record.none': 'No games yet',
-    'record.wins': { one: '{n} win', other: '{n} wins' },
     'record.games': { one: '{n} game', other: '{n} games' },
-    'record.summary': '{wins} in {games}',
+    'record.winRate': '{n}% win rate',
+    'record.summary': '{games} • {rate}',
     'record.noGames': 'No games yet',
 
     'lobby.connecting': 'Connecting…',
@@ -267,27 +267,27 @@ const STRINGS = {
     'ul.kind.wild4': 'Wild Draw 4',
     'ul.kind.wild': 'Wild',
 
-    'ul.card.wild': '{{value}}',
-    'ul.card.colored': '{{color}} {{value}}',
+    'ul.card.wild': '{value}',
+    'ul.card.colored': '{color} {value}',
 
     'ul.color.0': 'Red',
     'ul.color.1': 'Yellow',
     'ul.color.2': 'Green',
     'ul.color.3': 'Blue',
 
-    'ul.cards': '{{n}} cards',
-    'ul.player': '{{name}}, {{cards}}',
+    'ul.cards': '{n} cards',
+    'ul.player': '{name}, {cards}',
     'ul.left': 'Out of the game',
 
-    'ul.pts': '{{n}} points',
+    'ul.pts': '{n} points',
 
     'ul.draw': 'Draw a card',
-    'ul.currentColor': 'Current color: {{color}}',
+    'ul.currentColor': 'Current color: {color}',
 
     'ul.dir.fwd': 'Clockwise',
     'ul.dir.back': 'Counterclockwise',
 
-    'ul.won': '{{name}} won!',
+    'ul.won': '{name} won!',
     'ul.youLeft': 'You are out of the game',
 
     'ul.pass': 'Pass',
@@ -299,9 +299,9 @@ const STRINGS = {
     'ul.pickColor': 'Choose a color',
     'ul.cancel': 'Cancel',
 
-    'game.watching': 'You are spectating. Turn: {{names}}',
+    'game.watching': 'You are spectating. Turn: {names}',
     'game.yourTurn': 'Your turn',
-    'game.turnOf': "{{names}}'s turn",
+    'game.turnOf': "{names}'s turn",
 
     'err.not_your_turn': 'It is not your turn.',
     'err.cell_taken': 'That cell is taken.',

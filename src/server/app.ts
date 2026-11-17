@@ -1,3 +1,4 @@
+import type { GroupPhotos } from '../telegram/photos.js';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import { AuthError, type AuthService } from '../auth/service.js';
@@ -9,6 +10,7 @@ export interface ServerDeps {
   auth: AuthService;
   hub: LobbyHub;
   matches?: MatchPort;
+  groupPhotos?: GroupPhotos;
   publicDir: string;
   logger?: boolean;
   /** Overrides for WebSocket timings (tests). */
@@ -54,6 +56,22 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
       },
     },
     async (req) => deps.auth.authenticate(req.body.initData, req.body.room),
+  );
+
+  // Group avatar. The room id is not secret to group members, and the photo is public chat data.
+  app.get<{ Params: { publicId: string } }>(
+    '/api/group-photo/:publicId',
+    { schema: { params: { type: 'object', properties: { publicId: { type: 'string', pattern: '^[A-Za-z0-9_-]{6,64}$' } } } } },
+    async (req, reply) => {
+      const photo = await deps.groupPhotos?.get(req.params.publicId);
+      // 204 rather than 404: a group without a photo is normal and should not log a browser error.
+      if (!photo) return reply.code(204).send();
+      return reply
+        .header('content-type', photo.type)
+        .header('cache-control', 'private, max-age=3600')
+        .header('x-content-type-options', 'nosniff')
+        .send(photo.data);
+    },
   );
 
   app.post<{ Body: { initData: string } }>(

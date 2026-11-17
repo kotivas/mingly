@@ -9,6 +9,7 @@ import { applyMatchRating } from './db/rating.js';
 import { createDefaultRegistry } from './games/index.js';
 import { LobbyHub } from './lobby/hub.js';
 import type { GameOption } from './lobby/room.js';
+import { createGroupPhotos } from './telegram/photos.js';
 import { MatchRunner } from './match/runner.js';
 import { buildServer } from './server/app.js';
 import { grammyMemberLookup } from './telegram/members.js';
@@ -20,7 +21,8 @@ const applied = await runMigrations(pool);
 if (applied.length) console.log(`Applied migrations: ${applied.join(', ')}`);
 
 // Shared by the bot (admin checks) and the auth service (membership checks).
-const members = grammyMemberLookup(new Api(config.botToken));
+const api = new Api(config.botToken);
+const members = grammyMemberLookup(api);
 const bot = createBot({
   token: config.botToken,
   miniAppShortName: config.miniAppShortName,
@@ -62,6 +64,7 @@ const app = await buildServer({
   auth,
   hub,
   matches: runner,
+  groupPhotos: createGroupPhotos({ pool, api, botToken: config.botToken }),
   publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
   logger: true,
 });

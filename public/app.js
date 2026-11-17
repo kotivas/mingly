@@ -354,9 +354,8 @@ function placeText(rank, total) {
 function recordText(m) {
   if (m.gamesPlayed === 0) return t('record.none');
   return t('record.summary', {
-    wins: t('record.wins', { n: m.wins }),
     games: t('record.games', { n: m.gamesPlayed }),
-    n: m.gamesPlayed,
+    rate: t('record.winRate', { n: Math.round((m.wins / m.gamesPlayed) * 100) }),
   });
 }
 
@@ -705,13 +704,6 @@ function renderLobby() {
   } else {
     g.status.textContent = t('');
   }
-  // } else if (mine?.ready) {
-    // g.status.textContent = t('lobby.waiting', { ready: ready.length, online: online.length });
-  // } else if (online.length < 2) {
-    // g.status.textContent = t('lobby.callFriends', { min: lobby.limits.min });
-  // } else {
-    // g.status.textContent = t('lobby.pressReady', { min: lobby.limits.min });
-  // }
 
   g.list.replaceChildren(
     ...lobby.players.map((p) => {
@@ -870,14 +862,7 @@ function renderLeaderboard(players) {
   g.leaders.replaceChildren(
     ...players.map((p, i) => {
       const name = displayName(p);
-      const sub =
-        p.gamesPlayed === 0
-          ? t('record.noGames')
-          : t('record.summary', {
-              wins: t('record.wins', { n: p.wins }),
-              games: t('record.games', { n: p.gamesPlayed }),
-              n: p.gamesPlayed,
-            });
+      const sub = p.gamesPlayed === 0 ? t('record.noGames') : recordText(p);
       const mine = p.userId === profile.user.id;
       return row({
         lead: [el('span', String(i + 1), 'rank'), avatar({ key: p.userId, name, photoUrl: p.photoUrl, crown: p.userId === leaderId }, 'sm')],
