@@ -529,35 +529,44 @@
 
 /* ==========================================================================
    Ultimo (.ul-*): card shedding game, 2-6 players.
-   Shared tokens come from ../app.css. Hard-coded colours are only used for
-   card faces / back, which are part of the object itself.
+   Same table as Blackjack: the other players on top, the piles in the middle, my hand and my
+   tile at the bottom. Shared tokens come from ../app.css; hard-coded colours are only used for
+   the card colours, which are part of the object itself. Works in light and dark theme.
    ========================================================================== */
+
 @property --ul-ring {
   syntax: '<percentage>';
   inherits: false;
   initial-value: 100%;
 }
 
+@property --ul-ring-color {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #e11d48;
+}
+
+/* In a match the Ready button is gone: only the tab bar is left to reserve room for. */
 .screen:has(.ul-table) {
   padding-bottom: calc(96px + var(--safe-bottom));
 }
 
 .ul-table {
-  /* Height of everything around the table (header, back/resign, tab bar). Tune in one place. */
+  /* Height taken by everything around the table (header, back/resign, tab bar).
+     Tune this one number if the table ends up too tall or too short. */
   --ul-chrome: 230px;
-  --ul-cw: clamp(46px, 13.5vw, 62px);
-  --ul-ch: calc(var(--ul-cw) * 1.45);
+  --ul-cw: clamp(48px, min(17vw, 9.5dvh), 76px);
+  --ul-mine-cw: clamp(52px, min(16vw, 10.5dvh), 80px);
   --ul-red: #e5484d;
   --ul-yellow: #f2b705;
   --ul-green: #2fa66a;
   --ul-blue: #3b6fe0;
 
   position: relative;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
-  gap: 8px;
-  height: calc(var(--tg-viewport-stable-height, 100dvh) - var(--ul-chrome) - var(--safe-top));
-  min-height: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: calc(var(--tg-viewport-stable-height, 100dvh) - var(--ul-chrome) - var(--safe-top) - var(--safe-bottom));
   font-family: var(--font);
   color: var(--ink);
 }
@@ -567,208 +576,296 @@
 .ul-c2 { --cc: var(--ul-green);  --cf: #fff; }
 .ul-c3 { --cc: var(--ul-blue);   --cf: #fff; }
 
-/* ---- players ---- */
-.ul-opps {
+/* The status line ------------------------------------------------------------ */
+
+.ul-line {
+  min-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--hint);
+}
+
+.ul-line.mine {
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+/* Other players: no cards, just who they are and how many are left. -------------- */
+
+.ul-players {
   display: flex;
   justify-content: center;
   gap: 6px;
 }
-.ul-p {
-  flex: 1 1 0;
-  max-width: 84px;
-  min-width: 0;
+
+.ul-player {
   display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: center;
   gap: 3px;
+  max-width: 88px;
+  min-width: 0;
+  text-align: center;
+  transition: opacity 0.2s ease;
 }
-.ul-p.out { opacity: 0.45; }
-.ul-ring {
-  --ul-ring: 100%;
+
+.ul-player .av,
+.ul-tile .av {
+  --size: 46px;
+}
+
+.ul-player.inactive {
+  opacity: 0.45;
+}
+
+/* Whose turn it is, and how long is left: a ring around the avatar. It drains over the turn and
+   turns red near the end. */
+.ul-av {
   position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.ul-ring {
+  position: absolute;
+  inset: -5px;
   padding: 3px;
   border-radius: 50%;
-  background: transparent;
+  background: conic-gradient(var(--ul-ring-color) var(--ul-ring), var(--fill) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  animation:
+    ul-ring var(--ul-ring-ms) linear var(--ul-ring-delay) forwards,
+    ul-ring-color var(--ul-ring-ms) linear var(--ul-ring-delay) forwards;
 }
-.ul-p.turn .ul-ring {
-  background: conic-gradient(var(--accent) var(--ul-ring), var(--line) 0);
+
+/* No clock for this turn: a plain full ring. */
+.ul-ring.static {
+  --ul-ring-color: var(--accent);
+  animation: none;
 }
-.ul-ring.run {
-  animation: ul-ring-run var(--ul-ring-ms) linear var(--ul-ring-delay) forwards;
-}
-@keyframes ul-ring-run {
-  from { --ul-ring: 100%; }
-  to   { --ul-ring: 0%; }
-}
+
 .ul-name {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 13px;
+  line-height: 16px;
   color: var(--hint);
 }
-.ul-p.me .ul-name,
-.ul-p.turn .ul-name { color: var(--ink); font-weight: 600; }
-.ul-sub { font-size: 10px; color: var(--hint); line-height: 1; }
 
-/* count badge, used on avatars and on the deck */
-.ul-n {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
+.ul-player.active .ul-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Cards left: a number with a small card outline in front of it. */
+.ul-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ul-count::before {
+  content: '';
+  width: 10px;
+  height: 14px;
   box-sizing: border-box;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: 0 0 0 2px var(--ground);
-}
-.ul-bump { animation: ul-bump 420ms var(--spring); }
-@keyframes ul-bump {
-  0%   { scale: 1; }
-  40%  { scale: 1.45; }
-  100% { scale: 1; }
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  opacity: 0.55;
 }
 
-/* ---- cards ---- */
-.ul-card {
+.ul-status {
+  min-height: 14px;
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--hint);
+}
+
+/* Cards ------------------------------------------------------------------------ */
+
+/* Buttons are reset first; the card rules below are more specific and win. */
+button.ul-card,
+button.ul-deck,
+button.ul-sw {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ul-table .ul-card {
+  --cw: var(--ul-cw);
   position: relative;
   box-sizing: border-box;
   display: block;
   flex: none;
-  width: var(--ul-cw);
-  height: var(--ul-ch);
-  border-radius: 9px;
-  border: 2px solid #fff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.28);
+  width: var(--cw);
+  aspect-ratio: 5 / 7;
+  border-radius: calc(var(--cw) * 0.17);
+  background: var(--cc);
+  color: var(--cf);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), inset 0 0 0 calc(var(--cw) * 0.04) #fafafa;
+  opacity: 1;
   overflow: hidden;
   user-select: none;
-  -webkit-tap-highlight-color: transparent;
 }
-.ul-card:not(.ul-wild) { background: var(--cc); color: var(--cf); }
-.ul-card.ul-wild {
+
+.ul-table .ul-card.ul-wild {
   background: conic-gradient(var(--ul-red) 0 25%, var(--ul-yellow) 0 50%, var(--ul-green) 0 75%, var(--ul-blue) 0);
   color: #1b1b1b;
 }
+
 .ul-k {
   position: absolute;
-  top: 3px;
-  left: 4px;
-  font-size: calc(var(--ul-cw) * 0.24);
+  top: calc(var(--cw) * 0.1);
+  left: calc(var(--cw) * 0.12);
+  font-size: calc(var(--cw) * 0.24);
   font-weight: 800;
   line-height: 1;
 }
+
 .ul-s {
   position: absolute;
-  right: 4px;
-  bottom: 3px;
-  font-size: calc(var(--ul-cw) * 0.2);
+  right: calc(var(--cw) * 0.12);
+  bottom: calc(var(--cw) * 0.1);
+  font-size: calc(var(--cw) * 0.2);
   line-height: 1;
   opacity: 0.85;
 }
+
 .ul-mid {
   position: absolute;
   inset: 22% 8%;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.93);
+  background: rgba(255, 255, 255, 0.94);
   transform: rotate(-18deg);
 }
+
 .ul-c0 .ul-mid { color: var(--ul-red); }
 .ul-c1 .ul-mid { color: #8a6500; }
 .ul-c2 .ul-mid { color: var(--ul-green); }
 .ul-c3 .ul-mid { color: var(--ul-blue); }
 .ul-wild .ul-mid { color: #1b1b1b; }
+
 .ul-v {
   transform: rotate(18deg);
-  font-size: calc(var(--ul-cw) * 0.44);
+  font-size: calc(var(--cw) * 0.44);
   font-weight: 800;
   line-height: 1;
 }
 
-/* ---- centre ---- */
+/* The piles --------------------------------------------------------------------
+   Bare cards in the middle of the free space; below them the current colour and the direction. */
+
 .ul-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-block: auto;
+}
+
+.ul-piles {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(12px, 5vw, 26px);
-  min-height: 0;
+  gap: clamp(14px, 6vw, 30px);
 }
-.ul-table button.ul-deck {
-  all: unset;
+
+.ul-table .ul-deck {
   position: relative;
-  box-sizing: border-box;
   width: var(--ul-cw);
-  height: var(--ul-ch);
-  border-radius: 9px;
-  cursor: pointer;
+  aspect-ratio: 5 / 7;
+  border-radius: calc(var(--ul-cw) * 0.17);
   /* stack effect */
-  box-shadow: 2px 2px 0 -0px #1c2038, 4px 4px 0 -0px #2b3050, 0 2px 8px rgb(0 0 0 / 0.3);
-  -webkit-tap-highlight-color: transparent;
+  box-shadow: 2px 2px 0 #1c2038, 4px 4px 0 #2b3050, 0 2px 8px rgba(0, 0, 0, 0.3);
+  opacity: 1;
 }
-.ul-table button.ul-deck:disabled { cursor: default; opacity: 1; }
-.ul-table button.ul-deck:focus-visible,
-.ul-table button.ul-card:focus-visible,
-.ul-table button.ul-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ul-deck.hint { animation: ul-hint 1.4s ease-in-out infinite; }
-@keyframes ul-hint {
-  0%, 100% { translate: 0 0; }
-  50%      { translate: 0 -5px; }
+
+.ul-deck.hint {
+  animation: ul-hint 1.4s ease-in-out infinite;
 }
+
 .ul-back {
   position: absolute;
   inset: 0;
-  border-radius: 9px;
-  border: 2px solid #fff;
-  background: linear-gradient(135deg, #2b3050, #151826);
   display: grid;
   place-items: center;
+  border-radius: inherit;
+  background: linear-gradient(135deg, #2b3050, #151826);
+  box-shadow: inset 0 0 0 calc(var(--ul-cw) * 0.04) #fafafa;
 }
+
 .ul-back::after {
   content: 'U';
-  width: 62%;
-  aspect-ratio: 1;
   display: grid;
   place-items: center;
+  width: 62%;
+  aspect-ratio: 1;
   border-radius: 50%;
   background: var(--ul-red);
   color: #fff;
-  font-weight: 800;
   font-size: calc(var(--ul-cw) * 0.34);
+  font-weight: 800;
   transform: rotate(-18deg);
 }
+
+/* Cards left in the deck. */
+.ul-deck-n {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 2px var(--ground);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The ring is in the CURRENT colour, which differs from the card after a wild. */
 .ul-disc {
   padding: 4px;
-  border-radius: 13px;
-  /* ring in the CURRENT colour (may differ from the card after a wild) */
-  box-shadow: 0 0 0 4px var(--cc);
+  border-radius: calc(var(--ul-cw) * 0.17 + 4px);
+  box-shadow: 0 0 0 3px var(--cc);
   transition: box-shadow 0.25s;
 }
-.ul-play .ul-card { animation: ul-play 360ms var(--spring) backwards; }
-@keyframes ul-play {
-  from { translate: 0 90px; scale: 0.7; opacity: 0; }
-  to   { translate: 0 0; scale: 1; opacity: 1; }
-}
-.ul-side {
+
+.ul-meta {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
 }
+
 .ul-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 9px 3px 7px;
+  padding: 3px 10px 3px 8px;
   border-radius: 999px;
   background: var(--cc);
   color: var(--cf);
@@ -776,84 +873,132 @@
   font-weight: 700;
   line-height: 1.2;
 }
-.ul-dot { font-style: normal; font-size: 10px; }
+
+.ul-dot {
+  font-style: normal;
+  font-size: 10px;
+}
+
 .ul-dir {
-  padding-left: 4px;
-  font-size: 20px;
+  font-size: 22px;
   line-height: 1;
   color: var(--hint);
 }
 
-/* ---- status bar ---- */
-.ul-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 46px;
-}
-.ul-status { flex: 1; min-width: 0; text-align: center; }
-.ul-line { font-size: 15px; font-weight: 600; }
-.ul-line.mine { color: var(--accent-text); }
-.ul-hint { margin-top: 1px; }
-.ul-table .ul-pass {
-  flex: none;
-  width: auto;
-  min-height: 40px;
-  padding-inline: 18px;
+/* Actions ----------------------------------------------------------------------- */
+
+.ul-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
 }
 
-/* ---- own hand (fan) ---- */
+.ul-actions button {
+  min-height: 52px;
+  padding: 0 8px;
+  border-radius: 16px;
+}
+
+/* My hand + tile: my cards are the biggest thing on the table. ---------------------- */
+
+.ul-me {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  align-items: end;
+  gap: 10px;
+}
+
 .ul-hand {
-  --aw: calc(min(100vw, 560px) - 28px);
+  /* Width of the row, for the overlap below. Without container query units the viewport width
+     less the screen padding, the tile and the gap stands in for it. */
+  --aw: calc(min(100vw, 560px) - 122px);
+  container-type: inline-size;
   display: flex;
-  justify-content: center;
   align-items: flex-end;
-  min-height: calc(var(--ul-ch) + 24px);
-  padding-top: 14px;
+  min-width: 0;
+  min-height: calc(var(--ul-mine-cw) * 1.4 + 18px);
+  padding-top: 16px;
 }
-.ul-table button.ul-card {
-  all: unset;
-  position: relative;
-  box-sizing: border-box;
-  display: block;
-  flex: none;
-  width: var(--ul-cw);
-  height: var(--ul-ch);
-  border-radius: 9px;
-  border: 2px solid #fff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.28);
-  overflow: hidden;
-  cursor: pointer;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
+
+@supports (width: 1cqw) {
+  .ul-hand .ul-card {
+    --aw: 100cqw;
+  }
 }
-.ul-table button.ul-card:not(.ul-wild) { background: var(--cc); color: var(--cf); }
-.ul-table button.ul-card.ul-wild {
-  background: conic-gradient(var(--ul-red) 0 25%, var(--ul-yellow) 0 50%, var(--ul-green) 0 75%, var(--ul-blue) 0);
-  color: #1b1b1b;
-}
-.ul-table button.ul-card:disabled { cursor: default; opacity: 1; }
+
 .ul-hand .ul-card {
-  /* overlap just enough to fit the row; no overlap while the hand is small */
-  margin-left: calc(-1 * max(0px, (var(--n) * var(--ul-cw) - var(--aw)) / max(1, var(--n) - 1)));
-  transform-origin: 50% 130%;
-  transform:
-    translateY(calc((var(--i) - (var(--n) - 1) / 2) * (var(--i) - (var(--n) - 1) / 2) * 0.12px))
-    rotate(calc((var(--i) - (var(--n) - 1) / 2) * min(3deg, 36deg / var(--n))));
+  --cw: var(--ul-mine-cw);
   transition: translate 0.18s var(--spring), filter 0.18s;
 }
-.ul-hand .ul-card:first-child { margin-left: 0; }
-.ul-hand .ul-card.playable { translate: 0 -12px; }
-.ul-hand .ul-card.sel { translate: 0 -18px; z-index: 3; }
-.ul-hand .ul-card.dim { filter: saturate(0.5) brightness(0.88); }
-.ul-hand .ul-card:focus-visible { z-index: 2; }
-.ul-hand .ul-card.ul-in { animation: ul-in 380ms var(--spring) backwards; }
-@keyframes ul-in {
-  from { translate: 0 -170px; scale: 0.6; opacity: 0; }
-  to   { translate: 0 0; scale: 1; opacity: 1; }
+
+/* Cards overlap just enough to fit the row; no overlap while the hand is small. */
+.ul-hand .ul-card + .ul-card {
+  margin-left: calc(-1 * max(0px, (var(--n) * var(--cw) - var(--aw)) / max(1, var(--n) - 1)));
 }
 
-/* ---- colour picker ---- */
+.ul-hand .ul-card.playable {
+  translate: 0 -12px;
+}
+
+.ul-hand .ul-card.sel {
+  translate: 0 -18px;
+  z-index: 3;
+}
+
+.ul-hand .ul-card.dim {
+  filter: saturate(0.5) brightness(0.88);
+}
+
+.ul-table button.ul-card:disabled,
+.ul-table button.ul-deck:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.ul-table button.ul-card:focus-visible,
+.ul-table button.ul-deck:focus-visible,
+.ul-table button.ul-sw:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  z-index: 4;
+}
+
+.ul-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  align-self: stretch;
+  padding: 10px 6px;
+  border-radius: 20px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.ul-tile-label {
+  min-height: 14px;
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--hint);
+}
+
+/* The number of cards in my hand. */
+.ul-mycount {
+  font-size: 40px;
+  line-height: 42px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ul-mycount.top {
+  color: var(--ready);
+}
+
+/* Colour picker after a wild / +4 ------------------------------------------------- */
+
 .ul-pick {
   position: absolute;
   inset: 0;
@@ -866,46 +1011,129 @@
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
 }
-.ul-pick-box { display: grid; justify-items: center; gap: 14px; }
-.ul-pick-title { font-size: 16px; font-weight: 700; }
-.ul-pick-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+
+.ul-pick-box {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.ul-pick-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ul-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
 .ul-table button.ul-sw {
-  all: unset;
-  box-sizing: border-box;
-  width: clamp(64px, 22vw, 88px);
-  aspect-ratio: 1;
   display: grid;
   place-items: center;
+  width: clamp(64px, 22vw, 88px);
+  aspect-ratio: 1;
   border-radius: 18px;
   background: var(--cc);
   color: var(--cf);
   font-size: 26px;
-  cursor: pointer;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
-  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
-.ul-table button.ul-sw:active { scale: 0.94; }
-.ul-table .ul-cancel { width: auto; }
 
-/* ---- low phones ---- */
+.ul-table button.ul-sw:active {
+  scale: 0.94;
+}
+
+.ul-table .ul-cancel {
+  width: auto;
+}
+
+/* Short screens (small phones, Telegram's chrome eats height) ------------------ */
+
 @media (max-height: 700px) {
   .ul-table {
     --ul-chrome: 214px;
-    --ul-cw: clamp(40px, 11.5vw, 52px);
-    gap: 5px;
+    gap: 10px;
   }
-  .ul-hand { padding-top: 10px; min-height: calc(var(--ul-ch) + 18px); }
-  .ul-bar { min-height: 40px; }
-  .ul-line { font-size: 14px; }
-  .ul-hint { display: none; }
+
+  .ul-player .av,
+  .ul-tile .av {
+    --size: 38px;
+  }
+
+  .ul-mycount {
+    font-size: 32px;
+    line-height: 34px;
+  }
+
+  .ul-actions button {
+    min-height: 44px;
+  }
+
+  .ul-hand {
+    padding-top: 10px;
+  }
 }
+
+/* Animation -------------------------------------------------------------------
+   Classes are set by ultimo.js only on what is new or changed, so re-painting the table does
+   not replay anything. */
+
+@keyframes ul-ring {
+  from { --ul-ring: 100%; }
+  to   { --ul-ring: 0%; }
+}
+
+@keyframes ul-ring-color {
+  0%, 65% { --ul-ring-color: var(--accent); }
+  100%    { --ul-ring-color: var(--danger); }
+}
+
+@keyframes ul-hint {
+  0%, 100% { translate: 0 0; }
+  50%      { translate: 0 -5px; }
+}
+
+/* A card lands on the discard pile. */
+@keyframes ul-play {
+  from { translate: 0 90px; scale: 0.7; opacity: 0; }
+  to   { translate: 0 0; scale: 1; opacity: 1; }
+}
+
+/* A card joins my hand. */
+@keyframes ul-in {
+  from { translate: 0 -170px; scale: 0.6; opacity: 0; }
+  to   { translate: 0 0; scale: 1; opacity: 1; }
+}
+
+/* The opening deal. */
+@keyframes ul-deal {
+  from { opacity: 0; transform: translate(40px, -48px) rotate(8deg) scale(0.85); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes ul-bump {
+  40% { scale: 1.3; }
+}
+
+.ul-play .ul-card { animation: ul-play 0.36s var(--spring) backwards; }
+.ul-hand .ul-card.ul-in { animation: ul-in 0.38s var(--spring) backwards; }
+.ul-hand .ul-card.ul-deal { animation: ul-deal 0.38s var(--spring) var(--d, 0ms) backwards; }
+.ul-bump { animation: ul-bump 0.3s var(--spring); }
 
 /* Decorative motion off; the turn ring stays because it is information, not decoration. */
 @media (prefers-reduced-motion: reduce) {
   .ul-bump,
   .ul-deck.hint,
   .ul-play .ul-card,
-  .ul-hand .ul-card.ul-in { animation: none; }
+  .ul-hand .ul-card.ul-in,
+  .ul-hand .ul-card.ul-deal {
+    animation: none;
+  }
+
   .ul-hand .ul-card,
-  .ul-disc { transition: none; }
+  .ul-disc {
+    transition: none;
+  }
 }
