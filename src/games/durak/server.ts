@@ -5,9 +5,10 @@
 // - Deal 6 each; the bottom card of the deck is the trump (public). With 6 players the deck is
 //   used up by the deal, so the trump suit is the suit of the last dealt card.
 // - The player with the lowest trump leads the first bout (seat 0 if nobody holds a trump).
-// - A bout: the attacker leads, the player to his left defends. The defender beats a card with a
-//   higher card of the same suit or with any trump (a trump only with a higher trump). Other
-//   players may throw in cards of ranks already on the table.
+// - A bout: the attacker leads one card or several of the same rank, the player to his left
+//   defends. The defender beats each open card, in any order, with a higher card of the same suit
+//   or with any trump (a trump only with a higher trump). Other players may throw in cards of
+//   ranks already on the table, again one or several at a time.
 // - At most 6 cards per bout (5 in the very first bout) and never more than the defender held
 //   when the bout began. Beaten bout: cards are discarded and the defender attacks next. The
 //   defender may instead take; then the attackers throw in more cards, the defender picks up
@@ -16,8 +17,9 @@
 //   empty a player with no cards leaves the game; simultaneous exits share a place.
 //
 // Simplifications (so that exactly one player acts at a time):
-// - Cards are led one at a time: attack -> defend -> attack ... (no multi-card leads and no
-//   "переводной" transfers). The defender can still take after any card.
+// - No "переводной" transfers.
+// - Throwing in is turn by turn, not at any moment: after the cards are beaten the right to add
+//   cards goes round the attackers starting with the one who led, and each plays or passes.
 // - A player who has no legal throw-in is skipped automatically instead of having to pass.
 // - A player who surrenders or times out MAX_IDLE_TURNS times in a row leaves; his cards are
 //   discarded. If he was the attacker or defender, the bout is cancelled (table discarded) and
@@ -74,7 +76,21 @@ export interface State {
   deadline: number | null;
 }
 
-export type Action = { type: 'play'; card: number } | { type: 'take' } | { type: 'pass' };
+export type Action =
+  | { type: 'attack'; cards: number[] } // lead or throw in
+  | { type: 'defend'; card: number; target: number } // target = index of the open card in `table`
+  | { type: 'take' }
+  | { type: 'pass' };
+
+/** What the viewer may do right now; computed by the server so that the client holds no rules. */
+export interface Moves {
+  /** Cards that may be played (together with `max` and `sameRank`), or null when defending. */
+  attack: { cards: number[]; max: number; sameRank: boolean } | null;
+  /** For every open card on the table the hand cards that beat it (empty unless defending). */
+  defend: { target: number; cards: number[] }[];
+  take: boolean;
+  pass: boolean;
+}
 
 export interface SeatView {
   id: PlayerId;
@@ -89,7 +105,7 @@ export interface View {
   seats: SeatView[];
   hand: number[] | null;
   /** What the viewer may do right now (null when it is not his move). */
-  moves: { cards: number[]; take: boolean; pass: boolean } | null;
+  moves: Moves | null;
   table: Pair[];
   trump: number;
   trumpCard: number | null;
@@ -106,6 +122,8 @@ export interface View {
 }
 
 // --- Rules ------------------------------------------------------------------------------
+
+const isCard = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < DECK_SIZE;
 
 export function beats(attack: number, defense: number, trump: number): boolean {
   if (suitOf(attack) === suitOf(defense)) return rankOf(defense) > rankOf(attack);
@@ -128,10 +146,20 @@ function legalThrows(s: State, seat: number): number[] {
   return handOf(s, seat).filter((c) => ranks.has(rankOf(c)));
 }
 
-function legalDefenses(s: State, seat: number): number[] {
-  const open = s.table[s.table.length - 1];
-  if (!open || open.d !== null) return [];
-  return handOf(s, seat).filter((c) => beats(open.a, c, s.trump));
+function openCards(s: State): number[] {
+  const open: number[] = [];
+  s.table.forEach((p, i) => {
+    if (p.d === null) open.push(i);
+  });
+  return open;
+}
+
+function defenseOptions(s: State, seat: number): { target: number; cards: number[] }[] {
+  const hand = handOf(s, seat);
+  return openCards(s).map((target) => {
+    const attack = at(s.table, target).a;
+    return { target, cards: hand.filter((c) => beats(attack, c, s.trump)) };
+  });
 }
 
 // --- Seats ------------------------------------------------------------------------------
@@ -399,8 +427,13 @@ export const durak: GameModule<State, Action, View> = {
     const r = raw as Record<string, unknown>;
     if (r.type === 'take') return { type: 'take' };
     if (r.type === 'pass') return { type: 'pass' };
-    if (r.type === 'play' && typeof r.card === 'number' && Number.isInteger(r.card) && r.card >= 0 && r.card < DECK_SIZE) {
-      return { type: 'play', card: r.card };
+    if (r.type === 'attack' && Array.isArray(r.cards)) {
+      const cards: unknown[] = r.cards;
+      const valid = cards.length >= 1 && cards.length <= BOUT_LIMIT && cards.every(isCard) && new Set(cards).size === cards.length;
+      return valid ? { type: 'attack', cards: cards as number[] } : null;
+    }
+    if (r.type === 'defend' && isCard(r.card) && typeof r.target === 'number' && Number.isInteger(r.target) && r.target >= 0 && r.target < BOUT_LIMIT) {
+      return { type: 'defend', card: r.card, target: r.target };
     }
     return null;
   },
@@ -418,28 +451,36 @@ export const durak: GameModule<State, Action, View> = {
       if (s.phase === 'defend') return { ok: false, error: 'wrong_phase' };
       if (s.table.length === 0) return { ok: false, error: 'must_attack' };
       passTurn(s);
-    } else {
+    } else if (action.type === 'defend') {
+      if (s.phase !== 'defend') return { ok: false, error: 'wrong_phase' };
+      const open = s.table[action.target];
+      if (!open || open.d !== null) return { ok: false, error: 'bad_target' };
       const hand = handOf(s, seat);
       const held = hand.indexOf(action.card);
       if (held < 0) return { ok: false, error: 'not_in_hand' };
-      if (s.phase === 'defend') {
-        const open = s.table[s.table.length - 1];
-        if (!open || open.d !== null) return { ok: false, error: 'wrong_phase' };
-        if (!beats(open.a, action.card, s.trump)) return { ok: false, error: 'cannot_beat' };
-        hand.splice(held, 1);
-        open.d = action.card;
-        afterDefense(s);
+      if (!beats(open.a, action.card, s.trump)) return { ok: false, error: 'cannot_beat' };
+      hand.splice(held, 1);
+      open.d = action.card;
+      if (openCards(s).length === 0) afterDefense(s);
+    } else {
+      if (s.phase === 'defend') return { ok: false, error: 'wrong_phase' };
+      const hand = handOf(s, seat);
+      const cards = action.cards;
+      if (cards.some((c) => !hand.includes(c))) return { ok: false, error: 'not_in_hand' };
+      if (s.table.length + cards.length > s.cap) return { ok: false, error: 'table_full' };
+      if (s.table.length === 0) {
+        // A lead is one card or several of one rank.
+        if (cards.some((c) => rankOf(c) !== rankOf(cards[0] ?? 0))) return { ok: false, error: 'mixed_ranks' };
       } else {
-        if (s.table.length >= s.cap) return { ok: false, error: 'table_full' };
-        if (s.table.length > 0 && !tableRanks(s).has(rankOf(action.card))) return { ok: false, error: 'rank_not_on_table' };
-        if (s.phase === 'attack') {
-          lead(s, seat, action.card);
-        } else {
-          hand.splice(held, 1);
-          s.table.push({ a: action.card, d: null });
-          afterThrowIn(s);
-        }
+        const ranks = tableRanks(s);
+        if (cards.some((c) => !ranks.has(rankOf(c)))) return { ok: false, error: 'rank_not_on_table' };
       }
+      for (const c of cards) {
+        hand.splice(hand.indexOf(c), 1);
+        s.table.push({ a: c, d: null });
+      }
+      if (s.phase === 'attack') s.phase = 'defend';
+      else afterThrowIn(s);
     }
     s.idle[seat] = 0;
     return { ok: true, state: seal(s, ctx) };
@@ -489,8 +530,13 @@ export const durak: GameModule<State, Action, View> = {
     if (live && seat >= 0 && seat === actor(s)) {
       moves =
         s.phase === 'defend'
-          ? { cards: legalDefenses(s, seat), take: true, pass: false }
-          : { cards: legalThrows(s, seat), take: false, pass: s.table.length > 0 };
+          ? { attack: null, defend: defenseOptions(s, seat), take: true, pass: false }
+          : {
+              attack: { cards: legalThrows(s, seat), max: s.cap - s.table.length, sameRank: s.table.length === 0 },
+              defend: [],
+              take: false,
+              pass: s.table.length > 0,
+            };
     }
 
     const prev = s.previous;

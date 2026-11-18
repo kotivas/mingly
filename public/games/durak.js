@@ -9,6 +9,11 @@
 // closed table (from `view.previous`) on screen for a moment before it paints the new bout.
 // While that pause lasts newer views are remembered and painted afterwards.
 //
+// Playing: a tap on a card plays it at once unless it could be played together with another card
+// (a pair on the lead, several matching ranks on a throw-in); then taps select cards and the
+// "Play" button sends them. Defending: a tap on a card beats the open card it fits; if it fits
+// several, the open cards light up and a second tap picks the one to beat.
+//
 // The host is rebuilt on every paint, so animations are driven by a diff: the cards seen in the
 // previous paint are remembered per host and only new ones get an animation class.
 
@@ -30,6 +35,29 @@ const CARD_ANIM_MS = 380;
 const memory = new WeakMap();
 /** host -> { bout, finished, timer, latest } */
 const tables = new WeakMap();
+/** host -> { selected: Set<card> (cards to play), pick: card | null (defending), ctx } */
+const picks = new WeakMap();
+
+function pickState(host) {
+  let state = picks.get(host);
+  if (!state) {
+    state = { selected: new Set(), pick: null, ctx: null };
+    picks.set(host, state);
+  }
+  return state;
+}
+
+// Drops whatever the current moves no longer allow (the turn passed, the table changed).
+function syncPicks(state, moves) {
+  const attack = moves?.attack ?? null;
+  if (!attack) state.selected.clear();
+  else {
+    for (const card of [...state.selected]) if (!attack.cards.includes(card)) state.selected.delete(card);
+    if (state.selected.size > attack.max) state.selected.clear();
+    if (attack.sameRank && new Set([...state.selected].map((c) => c % 9)).size > 1) state.selected.clear();
+  }
+  if (state.pick !== null && !(moves?.defend ?? []).some((d) => d.cards.includes(state.pick))) state.pick = null;
+}
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -118,7 +146,7 @@ function lineText(view, ctx) {
     return { text: t('dk.result.beaten'), mine: false };
   }
   if (ctx.canAct && view.moves) {
-    if (view.phase === 'defend') return { text: t('dk.line.defend'), mine: true };
+    if (view.phase === 'defend') return { text: t(pickedCard(ctx) !== null ? 'dk.line.pick' : 'dk.line.defend'), mine: true };
     if (view.phase === 'throw') return { text: t('dk.line.throw', { name: name(view.defender) }), mine: true };
     return { text: t(view.table.length === 0 ? 'dk.line.lead' : 'dk.line.add'), mine: true };
   }
@@ -181,59 +209,113 @@ function stockNode(view) {
   return box;
 }
 
-function tableCard(card, view, anim) {
-  const node = faceNode(card, view.trump, 'span');
+function tableCard(card, view, anim, tag = 'span') {
+  const node = faceNode(card, view.trump, tag);
   if (anim.animate && !anim.prev.table.has(card)) node.classList.add('dk-play');
   anim.next.table.add(card);
   return node;
 }
 
-function fieldNode(view, anim) {
+function fieldNode(view, anim, ctx, state, moves) {
   const field = el('div', '', 'dk-field');
+  const targets = state.pick === null || !moves ? [] : moves.defend.filter((d) => d.cards.includes(state.pick)).map((d) => d.target);
   view.table.forEach((pair, i) => {
     const node = el('div', '', 'dk-pair');
-    node.append(tableCard(pair.a, view, anim));
+    const aimed = targets.includes(i);
+    const attack = tableCard(pair.a, view, anim, aimed ? 'button' : 'span');
+    if (aimed) {
+      node.classList.add('target');
+      attack.addEventListener('click', () => {
+        const card = state.pick;
+        state.pick = null;
+        ctx.send({ type: 'defend', card, target: i });
+      });
+    }
+    node.append(attack);
     if (pair.d !== null) {
       const defense = tableCard(pair.d, view, anim);
       defense.classList.add('def');
       node.append(defense);
-    } else if (view.phase === 'defend' && !view.settled && i === view.table.length - 1) {
-      node.classList.add('open'); // the card the defender has to answer
+    } else if (view.phase === 'defend' && !view.settled) {
+      node.classList.add('open'); // a card the defender still has to answer
     }
     field.append(node);
   });
   return field;
 }
 
-function actionsNode(view, ctx) {
-  const moves = ctx.canAct && !view.settled ? view.moves : null;
+function actionsNode(view, ctx, state, moves) {
   const actions = el('div', '', 'dk-actions');
-  const make = (label, type, enabled, className) => {
+  const make = (label, enabled, className, onClick) => {
     const btn = el('button', label, className);
     btn.type = 'button';
     btn.disabled = !enabled;
-    btn.addEventListener('click', () => ctx.send({ type }));
+    btn.addEventListener('click', onClick);
     return btn;
   };
+  const take = () => ctx.send({ type: 'take' });
+  // The defender has one button; the others pass or play the selected cards.
+  if (view.defender === view.you) {
+    actions.append(make(t('dk.take'), moves !== null && moves.take, 'wide', take));
+    return actions;
+  }
+  const play = () => {
+    const cards = [...state.selected];
+    state.selected.clear();
+    ctx.send({ type: 'attack', cards });
+  };
   actions.append(
-    make(t('dk.take'), 'take', moves !== null && moves.take, 'tint'),
-    make(view.taking ? t('dk.passTake') : t('dk.pass'), 'pass', moves !== null && moves.pass, ''),
+    make(view.taking ? t('dk.passTake') : t('dk.pass'), moves !== null && moves.pass, 'tint', () => {
+      state.selected.clear();
+      ctx.send({ type: 'pass' });
+    }),
+    make(state.selected.size > 1 ? t('dk.playCount', { n: state.selected.size }) : t('dk.play'), moves !== null && state.selected.size > 0, '', play),
   );
   return actions;
 }
 
-function handNode(view, ctx, anim) {
-  const moves = ctx.canAct && !view.settled ? view.moves : null;
-  const playable = new Set(moves ? moves.cards : []);
+// Whether `card` could be played together with another legal card, in which case a tap selects it.
+function canGroup(attack, card) {
+  if (attack.max < 2) return false;
+  const others = attack.cards.filter((c) => c !== card);
+  return attack.sameRank ? others.some((c) => c % 9 === card % 9) : others.length > 0;
+}
+
+function handNode(view, ctx, anim, state, moves, repaint) {
   const hand = sortedHand(view.hand ?? [], view.trump);
   const row = el('div', '', 'dk-hand');
   row.style.setProperty('--n', String(hand.length));
+  const attack = moves?.attack ?? null;
+
+  const tap = (card) => {
+    if (attack) {
+      if (state.selected.has(card)) {
+        state.selected.delete(card);
+        return repaint();
+      }
+      if (state.selected.size === 0 && !canGroup(attack, card)) return ctx.send({ type: 'attack', cards: [card] });
+      // A lead takes one rank only; a new rank starts a new selection.
+      const first = [...state.selected][0];
+      if (state.selected.size >= attack.max || (attack.sameRank && first !== undefined && first % 9 !== card % 9)) state.selected.clear();
+      state.selected.add(card);
+      return repaint();
+    }
+    if (state.pick === card) {
+      state.pick = null;
+      return repaint();
+    }
+    const fits = (moves?.defend ?? []).filter((d) => d.cards.includes(card));
+    if (fits.length === 1 && fits[0]) return ctx.send({ type: 'defend', card, target: fits[0].target });
+    state.pick = card;
+    return repaint();
+  };
 
   for (const card of hand) {
     const node = faceNode(card, view.trump, 'button');
-    const legal = playable.has(card);
-    node.disabled = !legal;
+    const legal = attack ? attack.cards.includes(card) : (moves?.defend ?? []).some((d) => d.cards.includes(card));
+    node.disabled = !moves || !legal;
     if (moves) node.classList.add(legal ? 'playable' : 'dim');
+    if (state.selected.has(card) || state.pick === card) node.classList.add('sel');
     if (anim.animate && !anim.prev.hand.has(card)) {
       if (anim.opening) {
         node.classList.add('dk-deal');
@@ -243,14 +325,14 @@ function handNode(view, ctx, anim) {
       }
     }
     anim.next.hand.add(card);
-    node.addEventListener('click', () => ctx.send({ type: 'play', card }));
+    node.addEventListener('click', () => tap(card));
     row.append(node);
   }
   return row;
 }
 
 // My tile: my role and how many cards I hold; the turn ring goes around it.
-function meBlock(seat, view, ctx, anim) {
+function meBlock(seat, view, ctx, anim, state, moves, repaint) {
   const block = el('div', '', 'dk-me');
   const tile = el('div', '', 'dk-tile' + (seat.status === 'in' ? '' : ' inactive') + (view.turn === seat.id ? ' active' : ''));
   const role = view.defender === seat.id ? t('dk.role.defend') : view.attacker === seat.id ? t('dk.role.attack') : '';
@@ -264,7 +346,7 @@ function meBlock(seat, view, ctx, anim) {
   tile.setAttribute('aria-label', `${ctx.name(seat.id)} (${t('group.you')})`);
   const ring = turnRing(ctx, view, seat.id);
   if (ring) tile.append(ring);
-  block.append(handNode(view, ctx, anim), tile);
+  block.append(handNode(view, ctx, anim, state, moves, repaint), tile);
   return block;
 }
 
@@ -280,8 +362,18 @@ function settled(view) {
 
 // --- Entry ------------------------------------------------------------------
 
+function pickedCard(ctx) {
+  return picks.get(ctx.host)?.pick ?? null;
+}
+
 function paint(host, ctx) {
   const { view } = ctx;
+  const state = pickState(host);
+  state.ctx = ctx;
+  const moves = ctx.canAct && !view.settled ? view.moves : null;
+  syncPicks(state, moves);
+  const repaint = () => render(host, state.ctx);
+  ctx = { ...ctx, host };
   const me = view.you === null ? undefined : view.seats.find((s) => s.id === view.you);
   const anim = createAnim(host, view);
 
@@ -298,12 +390,12 @@ function paint(host, ctx) {
   nodes.push(players);
 
   const center = el('div', '', 'dk-center');
-  center.append(stockNode(view), fieldNode(view, anim));
+  center.append(stockNode(view), fieldNode(view, anim, ctx, state, moves));
   if (view.discardCount > 0) center.append(el('div', t('dk.discard', { n: view.discardCount }), 'dk-discard muted small'));
   nodes.push(center);
 
-  if (me && me.status === 'in' && view.phase !== 'finished') nodes.push(actionsNode(view, ctx));
-  if (me) nodes.push(meBlock(me, view, ctx, anim));
+  if (me && me.status === 'in' && view.phase !== 'finished') nodes.push(actionsNode(view, ctx, state, moves));
+  if (me) nodes.push(meBlock(me, view, ctx, anim, state, moves, repaint));
 
   memory.set(host, anim.next);
   // The host is shared by every game and never reset by the platform, so drop classes left by another game.

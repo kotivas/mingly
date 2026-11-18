@@ -174,9 +174,10 @@ const STRINGS = {
     'game.name.durak': 'Дурак',
 
     // Status line
-    'dk.line.lead': 'Ваш ход — ходите любой картой',
-    'dk.line.add': 'Подкиньте карту или нажмите «Бито»',
-    'dk.line.defend': 'Отбейте карту или возьмите',
+    'dk.line.lead': 'Ваш ход — одна карта или несколько одного достоинства',
+    'dk.line.add': 'Подкиньте карты или нажмите «Бито»',
+    'dk.line.defend': 'Отбейте карты или возьмите',
+    'dk.line.pick': 'Нажмите на карту, которую бьёте',
     'dk.line.throw': '{name} берёт — подкидывайте',
     'dk.line.durak': '{name} остаётся в дураках',
     'dk.line.draw': 'Ничья',
@@ -189,6 +190,8 @@ const STRINGS = {
 
     // Buttons
     'dk.take': 'Беру',
+    'dk.play': 'Выложить',
+    'dk.playCount': 'Выложить ({n})',
     'dk.pass': 'Бито',
     'dk.passTake': 'Хватит',
 
@@ -212,6 +215,8 @@ const STRINGS = {
     'err.table_full': 'На столе уже максимум карт',
     'err.must_attack': 'Сначала нужно сходить',
     'err.wrong_phase': 'Сейчас так ходить нельзя',
+    'err.mixed_ranks': 'Первым ходом — карты одного достоинства',
+    'err.bad_target': 'Эту карту уже отбили',
   },
 
   en: {
@@ -387,9 +392,10 @@ const STRINGS = {
     'game.name.durak': 'Durak',
 
     // Status line
-    'dk.line.lead': 'Your move — lead any card',
-    'dk.line.add': 'Add a card or tap “Done”',
-    'dk.line.defend': 'Beat the card or take it',
+    'dk.line.lead': 'Your move — one card or several of the same rank',
+    'dk.line.add': 'Add cards or tap “Done”',
+    'dk.line.defend': 'Beat the cards or take them',
+    'dk.line.pick': 'Tap the card you are beating',
     'dk.line.throw': '{name} is taking — throw in cards',
     'dk.line.durak': '{name} is the durak',
     'dk.line.draw': 'Draw',
@@ -402,6 +408,8 @@ const STRINGS = {
 
     // Buttons
     'dk.take': 'Take',
+    'dk.play': 'Play',
+    'dk.playCount': 'Play ({n})',
     'dk.pass': 'Done',
     'dk.passTake': 'Enough',
 
@@ -425,6 +433,8 @@ const STRINGS = {
     'err.table_full': 'The table is full',
     'err.must_attack': 'You have to lead a card first',
     'err.wrong_phase': 'You cannot do that right now',
+    'err.mixed_ranks': 'A lead must be cards of one rank',
+    'err.bad_target': 'That card is already beaten',
   },
 };
 
