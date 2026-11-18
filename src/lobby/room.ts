@@ -65,8 +65,12 @@ export interface LobbyState {
   players: LobbyPlayerView[];
   /** Set while the phase is `voting`. */
   voting: VotingView | null;
-  /** User ids playing the current match, or null outside a match. */
-  match: { players: number[] } | null;
+  /**
+   * The current match, or null outside a match. `gameId` is the game that was chosen (null in a
+   * room without voting) and `votes` how the voters voted, so the vote screen can show the result
+   * while the match is being set up.
+   */
+  match: { players: number[]; gameId: string | null; votes: Array<{ userId: number; gameId: string }> } | null;
 }
 
 export type SetReadyResult = 'ok' | 'match_in_progress' | 'voting_in_progress' | 'unknown_user';
@@ -95,6 +99,8 @@ export const DEFAULT_VOTE_MS = 20_000;
 export class Room {
   private phase: RoomPhase = 'lobby';
   private matchPlayers: number[] | null = null;
+  private matchGameId: string | null = null;
+  private matchVotes: Array<{ userId: number; gameId: string }> = [];
   private voters: number[] | null = null;
   private voteDeadline = 0;
   // Map keeps insertion order, which is the order players joined the lobby.
@@ -295,9 +301,13 @@ export class Room {
     for (const p of this.presence.values()) p.vote = null;
   }
 
-  startMatch(players: number[]): void {
+  startMatch(players: number[], gameId: string | null = null): void {
     this.phase = 'playing';
     this.matchPlayers = [...players];
+    this.matchGameId = gameId;
+    this.matchVotes = [...this.presence.values()]
+      .filter((p) => p.vote !== null && players.includes(p.user.userId))
+      .map((p) => ({ userId: p.user.userId, gameId: p.vote! }));
     this.voters = null;
     for (const p of this.presence.values()) {
       p.ready = false;
@@ -325,12 +335,16 @@ export class Room {
     this.phase = 'playing';
     this.voters = null;
     this.matchPlayers = users.map((u) => u.userId);
+    this.matchGameId = null;
+    this.matchVotes = [];
   }
 
   /** Back to the lobby with everyone un-readied; absent players are dropped. */
   endMatch(): void {
     this.phase = 'lobby';
     this.matchPlayers = null;
+    this.matchGameId = null;
+    this.matchVotes = [];
     for (const [id, p] of this.presence) {
       p.ready = false;
       p.readySeq = 0;
@@ -370,7 +384,9 @@ export class Room {
             games: this.options.map((o) => ({ ...o, eligible: this.fits(o, voters.length) })),
           }
         : null,
-      match: this.matchPlayers ? { players: [...this.matchPlayers] } : null,
+      match: this.matchPlayers
+        ? { players: [...this.matchPlayers], gameId: this.matchGameId, votes: this.matchVotes.map((v) => ({ ...v })) }
+        : null,
     };
   }
 }

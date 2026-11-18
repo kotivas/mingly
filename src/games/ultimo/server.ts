@@ -10,13 +10,16 @@
  * - Skip: the next player loses the turn. Reverse: flips direction (with 2 active players it acts as skip).
  *   +2 / +4: the next player draws 2 / 4 cards and loses the turn; penalties do not stack.
  * - With no playable card you must draw one card; you may play it right away or pass.
- * - One match = one deal. The first player to empty their hand wins and takes place 1; everybody else
- *   is ranked by points left in hand (digits = face value, skip/reverse/+2 = 20, wild/+4 = 50);
- *   equal points share a place.
+ * - One match = one deal. A player who empties their hand is done and takes the next free place
+ *   (the first one wins); the others play on until only one player still holds cards: that player
+ *   is the loser and takes the next place (see PLAY_ON; without it the match ends at the first
+ *   finisher and everybody else is ranked by points left in hand: digits = face value,
+ *   skip/reverse/+2 = 20, wild/+4 = 50, equal points share a place). A finished player watches.
  * - 30 s per turn. A timeout draws a card (unless one was already drawn this turn) and passes the turn;
  *   MAX_IDLE_TURNS timeouts in a row make the player leave.
- * - A player who leaves puts their hand back into the deck. The last player standing wins.
- *   Leavers rank below everyone still in the game (the later you leave, the better the place).
+ * - A player who leaves puts their hand back into the deck. The last player standing is the loser
+ *   (or the winner, if nobody has finished). Leavers rank below everyone else (the later you leave,
+ *   the better the place).
  *
  * Simplifications
  * - The "last card" call is NOT implemented: there is no announcement and no penalty.
@@ -37,6 +40,11 @@ export const MAX_IDLE_TURNS = 2;
 export const HAND_SIZE = 7;
 /** When false, a player holding a playable card cannot draw. */
 export const ALLOW_VOLUNTARY_DRAW = false;
+/**
+ * When true, a player who empties their hand takes the next place and the others play on until
+ * one is left. When false, the match ends as soon as the first player empties their hand.
+ */
+export const PLAY_ON = true;
 
 export const COLOR_COUNT = 4;
 export const KINDS_PER_COLOR = 13;
@@ -71,6 +79,8 @@ export interface State {
   idle: number[];
   /** Seat indices of players who left, in leaving order. */
   left: number[];
+  /** Seat indices of players who emptied their hand, in finishing order (the first one wins). */
+  done: number[];
   status: 'playing' | 'finished';
   winner: number | null;
   deadline: number | null;
@@ -87,7 +97,13 @@ export interface View {
   players: PlayerId[];
   you: PlayerId | null;
   counts: number[];
+  /** Who has left the match. */
   out: boolean[];
+  /**
+   * Places already settled: those who emptied their hand take 1, 2, ...; once the match is over
+   * everybody who stayed has one. Null while undecided and for players who left.
+   */
+  places: Array<number | null>;
   /** The viewer's own hand; empty for spectators and for other players. */
   hand: Card[];
   /** Distinct cards the viewer may play right now (only on their own turn). */
@@ -139,8 +155,12 @@ const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInt
 
 // ------------------------------------------------------------ state helpers
 
+const doneOf = (s: State): number[] => s.done ?? []; // matches saved before `done` existed lack it
 const isOut = (s: State, seat: number): boolean => s.left.includes(seat);
-const activeCount = (s: State): number => s.players.length - s.left.length;
+/** Out of the turn order: left the match, or emptied their hand. */
+const isGone = (s: State, seat: number): boolean => isOut(s, seat) || doneOf(s).includes(seat);
+/** Players still in the turn order. */
+const activeCount = (s: State): number => s.players.length - s.left.length - doneOf(s).length;
 const topCard = (s: State): Card => s.discard[s.discard.length - 1] ?? 0;
 const handPoints = (hand: readonly Card[]): number => hand.reduce((sum, c) => sum + cardPoints(c), 0);
 
@@ -151,7 +171,7 @@ function stepFrom(s: State, from: number, steps: number): number {
   for (let k = 0; k < steps; k++) {
     do {
       seat = (seat + s.dir + n) % n;
-    } while (isOut(s, seat));
+    } while (isGone(s, seat));
   }
   return seat;
 }
@@ -221,8 +241,12 @@ function playCard(s: State, seat: number, handIndex: number, color: number | und
   }
 
   if (hand.length === 0) {
-    finish(s, seat);
-    return;
+    s.done = [...doneOf(s), seat];
+    // The match goes on while at least two players still hold cards.
+    if (!PLAY_ON || activeCount(s) <= 1) {
+      finish(s, doneOf(s)[0] ?? seat);
+      return;
+    }
   }
   advanceTurn(s, ctx, steps);
 }
@@ -236,25 +260,32 @@ function removePlayer(s: State, seat: number, ctx: GameContext): void {
   s.left.push(seat);
   s.idle[seat] = 0;
   if (activeCount(s) === 1) {
-    finish(s, s.players.findIndex((_, i) => !isOut(s, i)));
+    finish(s, doneOf(s)[0] ?? s.players.findIndex((_, i) => !isGone(s, i)));
     return;
   }
   if (wasTurn) advanceTurn(s, ctx, 1);
 }
 
+/**
+ * Finishers take 1, 2, ... in the order they emptied their hand. Whoever stayed without finishing
+ * comes next (by points left in hand, equal points share a place), and leavers rank below everyone
+ * who stayed: the later you leave, the better the place.
+ */
 function rank(s: State): Placement[] {
   const n = s.players.length;
+  const done = doneOf(s);
   const points = s.hands.map(handPoints);
-  const contenders = s.players.map((_, i) => i).filter((i) => i !== s.winner && !isOut(s, i));
-  const stillIn = n - s.left.length;
+  const rest = s.players.map((_, i) => i).filter((i) => !isGone(s, i));
+  const stayed = n - s.left.length;
   return s.players.map((playerId, i) => {
-    if (i === s.winner) return { playerId, place: 1 };
+    const finished = done.indexOf(i);
+    if (finished >= 0) return { playerId, place: finished + 1 };
     if (!isOut(s, i)) {
-      const better = contenders.filter((j) => (points[j] ?? 0) < (points[i] ?? 0)).length;
-      return { playerId, place: 2 + better };
+      const better = rest.filter((j) => (points[j] ?? 0) < (points[i] ?? 0)).length;
+      return { playerId, place: done.length + 1 + better };
     }
     const laterLeavers = s.left.length - 1 - s.left.indexOf(i);
-    return { playerId, place: 1 + stillIn + laterLeavers };
+    return { playerId, place: 1 + stayed + laterLeavers };
   });
 }
 
@@ -291,6 +322,7 @@ export const ultimo: GameModule<State, Action, View> = {
       drawn: null,
       idle: seats.map(() => 0),
       left: [],
+      done: [],
       status: 'playing',
       winner: null,
       deadline: ctx.now + TURN_TIMEOUT_MS,
@@ -312,7 +344,7 @@ export const ultimo: GameModule<State, Action, View> = {
   applyAction(state, playerId, action, ctx) {
     if (state.status !== 'playing') return fail('match_finished');
     const seat = state.players.indexOf(playerId);
-    if (seat < 0 || seat !== state.turn || isOut(state, seat)) return fail('not_your_turn');
+    if (seat < 0 || seat !== state.turn || isGone(state, seat)) return fail('not_your_turn');
 
     const s = structuredClone(state);
     const hand = s.hands[seat];
@@ -327,7 +359,12 @@ export const ultimo: GameModule<State, Action, View> = {
         const wild = action.card >= WILD;
         if (wild && action.color === undefined) return fail('color_required');
         playCard(s, seat, at, wild ? action.color : undefined, ctx);
-        return { ok: true, state: s, events: s.status === 'finished' ? [{ type: 'win', playerId }] : undefined };
+        const emptied = doneOf(s).includes(seat);
+        return {
+          ok: true,
+          state: s,
+          events: emptied ? [{ type: doneOf(s).length === 1 ? 'win' : 'finish', playerId, data: { place: doneOf(s).length } }] : undefined,
+        };
       }
       case 'draw': {
         if (s.drawn !== null) return fail('already_drawn');
@@ -373,7 +410,8 @@ export const ultimo: GameModule<State, Action, View> = {
   onPlayerLeave(state, playerId, ctx) {
     if (state.status !== 'playing') return state;
     const seat = state.players.indexOf(playerId);
-    if (seat < 0 || isOut(state, seat)) return state;
+    // A player who has already emptied their hand keeps the place they took.
+    if (seat < 0 || isGone(state, seat)) return state;
     const s = structuredClone(state);
     removePlayer(s, seat, ctx);
     return s;
@@ -388,15 +426,21 @@ export const ultimo: GameModule<State, Action, View> = {
   getView(state, viewer) {
     const seat = viewer === null ? -1 : state.players.indexOf(viewer);
     const playing = state.status === 'playing';
-    const mine = playing && seat >= 0 && seat === state.turn && !isOut(state, seat);
+    const mine = playing && seat >= 0 && seat === state.turn && !isGone(state, seat);
     const playable = mine ? playableCards(state, seat) : [];
     const finished = state.status === 'finished';
+    const placed = finished ? rank(state).map((p) => p.place) : [];
     return {
       phase: state.status,
       players: [...state.players],
       you: seat >= 0 ? state.players[seat] ?? null : null,
       counts: state.hands.map((h) => h.length),
       out: state.players.map((_, i) => isOut(state, i)),
+      places: state.players.map((_, i) => {
+        const finished = doneOf(state).indexOf(i);
+        if (finished >= 0) return finished + 1;
+        return state.status === 'finished' && !isOut(state, i) ? (placed[i] ?? null) : null;
+      }),
       hand: seat >= 0 ? [...(state.hands[seat] ?? [])] : [],
       playable,
       canDraw: mine && state.drawn === null && (ALLOW_VOLUNTARY_DRAW || playable.length === 0),

@@ -7,8 +7,11 @@ export interface Connection {
 }
 
 export interface HubHandlers {
-  /** Called once when a match should begin. The hub is already in the "playing" phase. */
-  onMatchStart?: (groupId: number, playerIds: number[], gameId: string | null) => void;
+  /**
+   * Called once when a match should begin. The hub is already in the "playing" phase.
+   * `voted` is true when the game was chosen by a vote, which players have just watched end.
+   */
+  onMatchStart?: (groupId: number, playerIds: number[], gameId: string | null, voted: boolean) => void;
   /** Called after a connection has been welcomed and received the lobby state. */
   onConnected?: (groupId: number, userId: number, conn: Connection) => void;
 }
@@ -178,8 +181,9 @@ export class LobbyHub {
 
   /** Start a match if the rules allow, broadcast state, drop the room if nobody is left. */
   private afterChange(groupId: number, room: Room): void {
+    const wasVoting = room.currentPhase === 'voting';
     const plan = room.advance(this.now());
-    if (plan) room.startMatch(plan.players);
+    if (plan) room.startMatch(plan.players, plan.gameId);
 
     if (room.isEmpty && room.currentPhase === 'lobby') {
       this.rooms.delete(groupId);
@@ -190,6 +194,6 @@ export class LobbyHub {
     const payload = JSON.stringify({ type: 'state', state: room.snapshot(), serverTime: this.now() });
     for (const conn of this.byGroup.get(groupId) ?? []) conn.send(payload);
 
-    if (plan) this.handlers.onMatchStart?.(groupId, plan.players, plan.gameId);
+    if (plan) this.handlers.onMatchStart?.(groupId, plan.players, plan.gameId, wasVoting);
   }
 }

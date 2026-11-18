@@ -106,9 +106,9 @@
 }
 
 /* In a match the Ready button is gone, so the screen needs less room for the floating layer
-   than the 176px app.css reserves: only the tab bar is left. */
+   than the 158px app.css reserves: only the tab bar is left. */
 .screen:has(> .bj-table) {
-  padding-bottom: calc(96px + var(--safe-bottom));
+  padding-bottom: calc(80px + var(--safe-bottom));
 }
 
 /* Cards ----------------------------------------------------------------- */
@@ -548,7 +548,7 @@
 
 /* In a match the Ready button is gone: only the tab bar is left to reserve room for. */
 .screen:has(.ul-table) {
-  padding-bottom: calc(96px + var(--safe-bottom));
+  padding-bottom: calc(80px + var(--safe-bottom));
 }
 
 .ul-table {
@@ -621,6 +621,19 @@
 
 .ul-player.inactive {
   opacity: 0.45;
+}
+
+/* Emptied their hand: out of the turn order, the place is settled. */
+.ul-player.done {
+  opacity: 0.85;
+}
+
+.ul-player.done .ul-count {
+  color: var(--ready);
+}
+
+.ul-player.done .ul-count::before {
+  display: none;
 }
 
 /* Whose turn it is, and how long is left: a ring around the avatar. It drains over the turn and

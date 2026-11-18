@@ -142,7 +142,7 @@ describe('Room match lifecycle', () => {
     const room = started();
     const s = room.snapshot();
     expect(s.phase).toBe('playing');
-    expect(s.match).toEqual({ players: [1, 2] });
+    expect(s.match).toEqual({ players: [1, 2], gameId: null, votes: [] });
     expect(s.players.map((p) => [p.userId, p.inMatch, p.ready])).toEqual([
       [1, true, false],
       [2, true, false],

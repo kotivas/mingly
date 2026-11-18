@@ -51,7 +51,8 @@ const gameOptions: GameOption[] = games.list().map(({ manifest }) => ({
 }));
 
 const hub = new LobbyHub({ games: gameOptions });
-const runner = new MatchRunner({ pool, hub, games, rate: applyMatchRating });
+// A voted game is shown for a moment before its match begins (the clients play the reveal).
+const runner = new MatchRunner({ pool, hub, games, rate: applyMatchRating, startDelayMs: 2200 });
 
 // Resume matches that were running when the server stopped, before anyone can connect.
 const restored = await runner.recover();

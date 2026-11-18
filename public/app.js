@@ -42,6 +42,8 @@ let me = null;
 let lobby = null;
 let match = null;
 let dismissedMatchId = null; // match whose result screen the player closed
+let voteView = null; // the last vote seen: it stays on screen while the chosen game is shown
+let reveal = null; // { gameId, timer, safety, elapsed, painted } while the chosen game is shown
 let clockSkew = 0; // server clock minus local clock
 let confirmResign = false;
 let wasMyTurn = false;
@@ -144,6 +146,17 @@ function row({ lead = [], title, notes = [], sub, end, endClass, className, onCl
 /** Fade a freshly shown element in, with a small lift; skipped for reduced motion. */
 function enter(node, { from = 'up' } = {}) {
   if (reduceMotion()) return;
+  if (from === 'game') {
+    // Into a match: the table rises into place and settles with a soft spring.
+    node.animate(
+      [
+        { opacity: 0, transform: 'translateY(32px) scale(0.94)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 560, easing: SPRING },
+    );
+    return;
+  }
   const start = from === 'scale' ? 'scale(0.97)' : `translateY(${from === 'up' ? 10 : 0}px)`;
   node.animate([{ opacity: 0, transform: start }, { opacity: 1, transform: 'none' }], {
     duration: 320,
@@ -293,7 +306,7 @@ function renderTabbar() {
     const btn = el('button', undefined, 'tab');
     btn.type = 'button';
     btn.dataset.tab = name;
-    btn.append(icon(TAB_ICONS[name], 24), el('span', t(`tab.${name}`)));
+    btn.append(icon(TAB_ICONS[name], 20), el('span', t(`tab.${name}`)));
     btn.addEventListener('click', () => showTab(name));
     ui.tabs.append(btn);
   }
@@ -628,6 +641,8 @@ function closeRoom() {
   socket = null; // the close handler ignores a socket that is no longer current
   old?.close(1000, 'switch');
   session = profile = leaders = me = lobby = match = leaderId = null;
+  cancelReveal();
+  voteView = null;
   hideEnd();
   endMatchId = null;
   dismissedMatchId = null;
@@ -765,8 +780,10 @@ function syncRatingFigure() {
 
 function render() {
   if (!g.lobby) return;
-  const inGame = match !== null && match.id !== dismissedMatchId;
-  const voting = !inGame && lobby?.phase === 'voting' && lobby.voting !== null;
+  // While the chosen game is shown the vote screen stays up, even though the match is being set up.
+  const revealing = reveal !== null;
+  const inGame = !revealing && match !== null && match.id !== dismissedMatchId;
+  const voting = revealing || (!inGame && lobby?.phase === 'voting' && lobby.voting !== null);
   const wasInGame = !g.game.hidden;
   const wasVoting = !g.vote.hidden;
   g.lobby.hidden = inGame || voting;
@@ -775,7 +792,7 @@ function render() {
   if (!inGame) hideEnd();
   updateBar();
   if (inGame) {
-    if (!wasInGame) enter(g.game, { from: 'scale' });
+    if (!wasInGame) enter(g.game, { from: 'game' });
     return renderGame();
   }
   if (voting) {
@@ -879,36 +896,148 @@ function voteClock(voting) {
 }
 
 // The vote screen: games that fit the number of players come first, the rest sit greyed out below.
-// A tap votes for a game, a second tap takes the vote back.
+// A tap votes for a game, a second tap takes the vote back. Once the vote is over the same screen
+// shows the chosen game in green for a moment (see `reveal`) before the match appears.
 function renderVoting() {
-  const voting = lobby?.voting;
-  if (!voting) return;
-  const isVoter = voting.players.includes(me);
-  const mineVote = lobby.players.find((p) => p.userId === me)?.vote ?? null;
-  const done = lobby.players.filter((p) => voting.players.includes(p.userId) && p.vote !== null).length;
-  const open = socket?.readyState === WebSocket.OPEN;
+  const live = reveal === null;
+  if (!live && reveal.painted) return; // the chosen game is painted once, so nothing replays
+  const voting = live ? lobby?.voting : voteView?.voting;
+  const players = live ? lobby?.players : voteView?.players;
+  if (!voting || !players) return;
+  if (!live) reveal.painted = true;
 
-  g.voteTitle.textContent = t('vote.title');
-  g.voteSub.textContent = isVoter ? t('vote.progress', { done, total: voting.players.length }) : t('vote.watching');
-  voteClock(voting);
+  const chosen = live ? null : reveal.gameId;
+  const isVoter = voting.players.includes(me);
+  const mineVote = players.find((p) => p.userId === me)?.vote ?? null;
+  const done = players.filter((p) => voting.players.includes(p.userId) && p.vote !== null).length;
+  const open = live && socket?.readyState === WebSocket.OPEN;
+
+  if (chosen) {
+    g.voteTitle.textContent = t('vote.chosen');
+    g.voteSub.textContent = t('vote.starting');
+    g.voteHint.textContent = '';
+    // The clock turns into a green bar that fills until the match starts.
+    g.voteClock.dataset.deadline = 'chosen';
+    g.voteClock.classList.add('start');
+    const fill = el('span');
+    fill.style.setProperty('--ring-ms', `${REVEAL_MS}ms`);
+    g.voteClock.replaceChildren(fill);
+  } else {
+    g.voteTitle.textContent = t('vote.title');
+    g.voteSub.textContent = isVoter ? t('vote.progress', { done, total: voting.players.length }) : t('vote.watching');
+    g.voteHint.textContent = t('vote.hint');
+    g.voteClock.classList.remove('start');
+    voteClock(voting);
+  }
 
   const games = [...voting.games.filter((x) => x.eligible), ...voting.games.filter((x) => !x.eligible)];
   g.voteList.replaceChildren(
     ...games.map((game) => {
-      const picked = lobby.players.filter((p) => p.vote === game.id);
-      const usable = game.eligible && isVoter && open;
+      const picked = players.filter((p) => p.vote === game.id);
+      const usable = open && game.eligible && isVoter;
+      const classes = chosen
+        ? [game.id === chosen ? 'chosen' : 'dimmed']
+        : [mineVote === game.id ? 'mine' : '', game.eligible ? '' : 'disabled'];
       const li = row({
         lead: [gameIcon(game.id)],
         title: gameName(game),
         sub: game.eligible ? playersLabel(game) : t('vote.needs', { range: playersLabel(game) }),
-        className: [mineVote === game.id ? 'mine' : '', game.eligible ? '' : 'disabled'].join(' ').trim(),
+        className: classes.join(' ').trim(),
         onClick: usable ? () => castVote(mineVote === game.id ? null : game.id) : undefined,
       });
       if (picked.length > 0) li.append(voterFaces(picked));
-      if (!game.eligible) li.setAttribute('aria-disabled', 'true');
+      if (chosen) {
+        if (game.id === chosen) {
+          li.append(icon('check', 24));
+          li.setAttribute('aria-current', 'true');
+        }
+        li.setAttribute('aria-disabled', 'true');
+      } else if (!game.eligible) li.setAttribute('aria-disabled', 'true');
       else li.setAttribute('aria-pressed', String(mineVote === game.id));
       return li;
     }),
+  );
+}
+
+// --- The chosen game ------------------------------------------------------------------------
+// When the vote ends the room goes straight into a match, and the server waits a moment before it
+// creates it. Meanwhile the vote screen is kept as it was, the chosen game lights up green and a
+// bar fills for REVEAL_MS; then the screen lifts away and the table rises in. A room where only
+// one game fits has no vote screen and skips all of this.
+
+const REVEAL_MS = 2000;
+/** Longest wait for the match after the reveal started; then the lobby is shown instead. */
+const REVEAL_MAX_MS = 6000;
+
+function trackVote(prevPhase) {
+  if (lobby.phase === 'voting' && lobby.voting) {
+    cancelReveal(); // a new vote has opened
+    voteView = { voting: lobby.voting, players: lobby.players };
+  } else if (lobby.phase === 'playing') {
+    if (prevPhase === 'voting' && voteView && !reveal && lobby.match?.gameId) beginReveal(lobby.match);
+  } else {
+    // Back in the lobby: the vote was cancelled or the match could not start.
+    cancelReveal();
+    voteView = null;
+  }
+}
+
+function beginReveal(started) {
+  // The last vote is not in any `voting` state: the match says how everybody voted.
+  voteView.players = voteView.players.map((p) => ({
+    ...p,
+    vote: started.votes?.find((v) => v.userId === p.userId)?.gameId ?? p.vote,
+  }));
+  reveal = {
+    gameId: started.gameId,
+    painted: false,
+    elapsed: false,
+    timer: setTimeout(revealElapsed, REVEAL_MS),
+    safety: setTimeout(() => {
+      cancelReveal();
+      voteView = null;
+      render();
+    }, REVEAL_MAX_MS),
+  };
+  if (started.players?.includes(me)) haptic.success();
+}
+
+function revealElapsed() {
+  if (!reveal) return;
+  reveal.elapsed = true;
+  if (match !== null) finishReveal(); // otherwise onMatch finishes it as soon as the match arrives
+}
+
+function cancelReveal() {
+  if (!reveal) return;
+  clearTimeout(reveal.timer);
+  clearTimeout(reveal.safety);
+  reveal = null;
+}
+
+function finishReveal() {
+  if (!reveal || reveal.finishing) return;
+  reveal.finishing = true;
+  const done = () => {
+    cancelReveal();
+    voteView = null;
+    render();
+  };
+  if (reduceMotion() || g.vote.hidden) return done();
+  const out = g.vote.animate(
+    [
+      { opacity: 1, transform: 'none' },
+      { opacity: 0, transform: 'scale(1.05)' },
+    ],
+    { duration: 240, easing: 'ease-in', fill: 'forwards' },
+  );
+  out.addEventListener(
+    'finish',
+    () => {
+      done();
+      out.cancel();
+    },
+    { once: true },
   );
 }
 
@@ -1010,7 +1139,7 @@ function onMatch(next) {
     wasMyTurn = false;
     hideEnd();
     endMatchId = null;
-    if (next.status === 'active' && next.seat !== null) haptic.press();
+    if (next.status === 'active' && next.seat !== null && !reveal) haptic.press();
   }
   const justFinished = next.status === 'finished' && match?.status !== 'finished';
   match = next;
@@ -1021,6 +1150,8 @@ function onMatch(next) {
   }
   if (next.status !== 'aborted') clockSkew = next.serverTime - Date.now();
   showToast('');
+  // The reveal has run its course and was only waiting for the match.
+  if (reveal?.elapsed) finishReveal();
   render();
 }
 
@@ -1252,12 +1383,14 @@ function connect() {
       retry = 0;
       relogins = 0;
     } else if (msg.type === 'state') {
+      const prevPhase = lobby?.phase;
       lobby = msg.state;
       if (typeof msg.serverTime === 'number') clockSkew = msg.serverTime - Date.now();
       for (const p of lobby.players) {
         names.set(p.userId, displayName(p));
         photos.set(p.userId, p.photoUrl);
       }
+      trackVote(prevPhase);
       render();
     } else if (msg.type === 'match') {
       onMatch(msg.match);

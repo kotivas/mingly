@@ -122,10 +122,15 @@ function getMemory(host) {
 function statusLine(view, youOut, name) {
   let text = '';
   let mine = false;
+  const you = view.you === null ? -1 : view.players.indexOf(view.you);
+  const youPlace = you >= 0 && view.counts[you] === 0 ? (view.places?.[you] ?? null) : null;
   if (view.phase === 'finished') {
     text = view.winner ? t('ul.won', { name: name(view.winner) }) : '';
   } else if (youOut) {
     text = t('ul.youLeft');
+  } else if (youPlace !== null) {
+    // I have emptied my hand; the others play on and I watch.
+    text = t('ul.youPlaced', { n: youPlace });
   } else if (view.you === null) {
     text = t('game.watching', { names: name(view.turn) });
   } else if (view.turn === view.you) {
@@ -141,13 +146,18 @@ function statusLine(view, youOut, name) {
 // Another player: no cards, just who they are and how many are left.
 function playerBlock(id, seat, view, ctx, m, animate) {
   const out = view.out[seat];
+  const place = view.places?.[seat] ?? null;
+  // Emptied their hand: out of the turn order, their place is settled.
+  const finished = !out && place !== null && view.counts[seat] === 0;
   const turn = view.phase === 'playing' && view.turn === id;
-  const block = el('div', null, 'ul-player' + (turn ? ' active' : '') + (out ? ' inactive' : ''));
+  const block = el('div', null, 'ul-player' + (turn ? ' active' : '') + (out ? ' inactive' : '') + (finished ? ' done' : ''));
   const bumped = animate && m.counts.length === view.counts.length && m.counts[seat] !== view.counts[seat];
-  const count = el('span', out ? '–' : String(view.counts[seat]), 'ul-count' + (bumped ? ' ul-bump' : ''));
-  const sub = view.scores ? t('ul.pts', { n: view.scores[seat] }) : out ? t('ul.left') : '';
+  const shown = out ? '–' : finished ? '✓' : String(view.counts[seat]);
+  const count = el('span', shown, 'ul-count' + (bumped ? ' ul-bump' : ''));
+  const sub = place !== null && !out ? t('ul.place', { n: place }) : view.scores ? t('ul.pts', { n: view.scores[seat] }) : out ? t('ul.left') : '';
   const label = ctx.name(id);
-  block.setAttribute('aria-label', t('ul.player', { name: label, cards: out ? t('ul.left') : t('ul.cards', { n: view.counts[seat] }) }));
+  const cards = out ? t('ul.left') : finished ? t('ul.place', { n: place }) : t('ul.cards', { n: view.counts[seat] });
+  block.setAttribute('aria-label', t('ul.player', { name: label, cards }));
   block.append(avatarWithRing(ctx, id, turn), el('div', label, 'ul-name'), count, el('div', sub, 'ul-status'));
   return block;
 }
@@ -252,14 +262,16 @@ function handBlock(view, canAct, m, host, animate, opening) {
 function tileBlock(view, seat, ctx, bumped) {
   const turn = view.phase === 'playing' && view.turn === view.you;
   const tile = el('div', null, 'ul-tile' + (turn ? ' active' : ''));
-  const label = view.scores ? t('ul.pts', { n: view.scores[seat] }) : '';
-  const won = view.winner !== null && view.winner === view.you;
+  const place = view.places?.[seat] ?? null;
+  // Emptied my hand: a tick instead of a zero, and my place under it.
+  const finished = place !== null && view.counts[seat] === 0;
+  const label = place !== null ? t('ul.place', { n: place }) : view.scores ? t('ul.pts', { n: view.scores[seat] }) : '';
   tile.append(
     el('div', label, 'ul-tile-label'),
     avatarWithRing(ctx, view.you, turn),
-    el('span', String(view.counts[seat]), 'ul-mycount' + (won ? ' top' : '') + (bumped ? ' ul-bump' : '')),
+    el('span', finished ? '✓' : String(view.counts[seat]), 'ul-mycount' + (finished ? ' top' : '') + (bumped ? ' ul-bump' : '')),
   );
-  tile.setAttribute('aria-label', `${ctx.name(view.you)} (${t('group.you')}): ${t('ul.cards', { n: view.counts[seat] })}`);
+  tile.setAttribute('aria-label', `${ctx.name(view.you)} (${t('group.you')}): ${finished ? t('ul.place', { n: place }) : t('ul.cards', { n: view.counts[seat] })}`);
   return tile;
 }
 
@@ -327,6 +339,7 @@ export function render(host, ctx) {
   const you = view.you === null ? -1 : view.players.indexOf(view.you);
   const youOut = you >= 0 && view.out[you];
   const iAmPlayer = you >= 0 && !youOut;
+  const youDone = iAmPlayer && view.counts[you] === 0 && (view.places?.[you] ?? null) !== null;
 
   const table = el('div', null, 'ul-table');
   table.append(statusLine(view, youOut, name));
@@ -337,7 +350,7 @@ export function render(host, ctx) {
   });
   table.append(players, centerBlock(view, ctx, m, animate));
 
-  if (iAmPlayer && view.phase === 'playing') table.append(actionsBlock(view, canAct, send));
+  if (iAmPlayer && !youDone && view.phase === 'playing') table.append(actionsBlock(view, canAct, send));
 
   let counts = m.hand;
   if (iAmPlayer) {

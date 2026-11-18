@@ -36,7 +36,7 @@ function registryOf(...games: AnyGameModule[]): GameRegistry {
 
 function makeRuntime(
   base: Base,
-  over: { games?: GameRegistry; gameId?: string; limits?: { min: number; max: number } } = {},
+  over: { games?: GameRegistry; gameId?: string; limits?: { min: number; max: number }; startDelayMs?: number } = {},
 ): Runtime {
   const sched = new ManualScheduler();
   const finished: FinishedMatch[] = [];
@@ -54,6 +54,7 @@ function makeRuntime(
     hub,
     games,
     gameId,
+    startDelayMs: over.startDelayMs,
     now: () => base.clock.now,
     scheduler: sched,
     onMatchFinished: (match) => {
@@ -131,6 +132,30 @@ describe.skipIf(!TEST_DATABASE_URL)('MatchRunner (postgres)', () => {
 
   // -------------------------------------------------------------------------
   describe('starting a match', () => {
+    it('waits after a vote, so that the clients can show the chosen game, and not otherwise', async () => {
+      rt = makeRuntime(base, { startDelayMs: 1000 });
+      const conns = [join(rt, 0), join(rt, 1)];
+      const players = [id(rt, 0), id(rt, 1)];
+
+      const voted = rt.runner.start(rt.groupId, players, 'tictactoe', true);
+      await tick();
+      expect(rt.runner.activeCount()).toBe(0);
+      expect(rt.sched.delays).toEqual([1000]);
+      rt.sched.fireAll();
+      await voted;
+      expect(rt.runner.activeCount()).toBe(1);
+      expect(conns[0]!.match.gameId).toBe('tictactoe');
+    });
+
+    it('starts at once when the game was not voted for', async () => {
+      rt = makeRuntime(base, { startDelayMs: 1000 });
+      join(rt, 0);
+      join(rt, 1);
+      await rt.runner.start(rt.groupId, [id(rt, 0), id(rt, 1)], 'tictactoe', false);
+      expect(rt.runner.activeCount()).toBe(1);
+      expect(rt.sched.delays).not.toContain(1000);
+    });
+
     it('persists the match, seats players in Ready order and sends each viewer their view', async () => {
       const spectator = join(rt, 2);
       const [a, b] = await startMatch(rt, [1, 0]); // user 1 pressed Ready first

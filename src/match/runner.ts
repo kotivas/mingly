@@ -41,6 +41,12 @@ export interface MatchRunnerDeps {
    * Rooms with a vote start the game the players picked, so this may be left out.
    */
   gameId?: string;
+  /**
+   * How long to wait before a match whose game was just voted for begins. The clients use the
+   * time to show the chosen game, and the first turn's clock only starts afterwards.
+   * Default: none.
+   */
+  startDelayMs?: number;
   now?: () => number;
   scheduler?: Scheduler;
   /**
@@ -103,6 +109,7 @@ export class MatchRunner implements MatchPort {
   private readonly hub: LobbyHub;
   private readonly games: GameRegistry;
   private readonly gameId: string | null;
+  private readonly startDelayMs: number;
   private readonly now: () => number;
   private readonly scheduler: Scheduler;
   private readonly onMatchFinished: MatchRunnerDeps['onMatchFinished'];
@@ -116,6 +123,7 @@ export class MatchRunner implements MatchPort {
     this.hub = deps.hub;
     this.games = deps.games;
     this.gameId = deps.gameId ?? null;
+    this.startDelayMs = deps.startDelayMs ?? 0;
     this.now = deps.now ?? Date.now;
     this.scheduler = deps.scheduler ?? realScheduler;
     this.onMatchFinished = deps.onMatchFinished;
@@ -124,8 +132,8 @@ export class MatchRunner implements MatchPort {
     this.log = deps.log ?? console;
 
     this.hub.setHandlers({
-      onMatchStart: (groupId, playerIds, gameId) => {
-        void this.start(groupId, playerIds, gameId);
+      onMatchStart: (groupId, playerIds, gameId, voted) => {
+        void this.start(groupId, playerIds, gameId, voted);
       },
       onConnected: (groupId, userId, conn) => this.sendCurrent(groupId, userId, conn),
     });
@@ -139,9 +147,14 @@ export class MatchRunner implements MatchPort {
    * Create and begin a match of `gameId` (the voted game; null = the runner's default game).
    * Never throws: on failure the room returns to the lobby.
    */
-  async start(groupId: number, playerIds: number[], gameId: string | null = null): Promise<void> {
+  async start(groupId: number, playerIds: number[], gameId: string | null = null, voted = false): Promise<void> {
     if (this.stopped) return;
     try {
+      // The players have just watched the vote end: the room shows the chosen game for a moment.
+      if (voted && this.startDelayMs > 0) {
+        await new Promise<void>((resolve) => this.scheduler.set(resolve, this.startDelayMs));
+        if (this.stopped) return;
+      }
       const chosen = gameId ?? this.gameId;
       if (chosen === null) throw new Error('No game to start: the room gave none and no default is set');
       const game = this.games.require(chosen);

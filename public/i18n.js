@@ -45,10 +45,11 @@ const STRINGS = {
     'lobby.callFriends': 'Нажмите «Готов» и позовите друзей: игра начнётся от {min} игроков.',
     'lobby.pressReady': 'Нажмите «Готов». Игра начнётся от {min} игроков.',
     'vote.title': 'Выберите игру',
+    'vote.chosen': 'Игра выбрана',
+    'vote.starting': 'Начинаем…',
     'vote.progress': 'Проголосовали {done} из {total}',
     'vote.watching': 'Игроки выбирают игру, вы наблюдаете',
     'vote.needs': 'Нужно: {range}',
-    'vote.beta': 'бета',
     'err.voting_in_progress': 'Идёт голосование за игру',
     'lobby.ready': 'Готов',
     'lobby.notReady': 'Не готов',
@@ -124,6 +125,8 @@ const STRINGS = {
     'ul.dir.back': 'Против часовой стрелки',
 
     'ul.won': '{name} победил!',
+    'ul.place': '{n} место',
+    'ul.youPlaced': 'Вы заняли {n} место.',
     'ul.youLeft': 'Вы вышли из игры',
 
     'ul.pass': 'Пас',
@@ -213,10 +216,11 @@ const STRINGS = {
     'lobby.callFriends': 'Tap Ready and invite friends: a game starts with {min} players.',
     'lobby.pressReady': 'Tap Ready. A game starts with {min} players.',
     'vote.title': 'Pick a game',
+    'vote.chosen': 'Game picked',
+    'vote.starting': 'Starting…',
     'vote.progress': '{done} of {total} voted',
     'vote.watching': 'The players are choosing a game, you are watching',
     'vote.needs': 'Needs: {range}',
-    'vote.beta': 'beta',
     'err.voting_in_progress': 'A game vote is on',
     'lobby.ready': 'Ready',
     'lobby.notReady': 'Not ready',
@@ -292,6 +296,8 @@ const STRINGS = {
     'ul.dir.back': 'Counterclockwise',
 
     'ul.won': '{name} won!',
+    'ul.place': 'Place {n}',
+    'ul.youPlaced': 'You took {n} place.',
     'ul.youLeft': 'You are out of the game',
 
     'ul.pass': 'Pass',

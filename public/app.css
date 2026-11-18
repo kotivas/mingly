@@ -86,7 +86,7 @@ p {
 .screen {
   max-width: 560px;
   margin: 0 auto;
-  padding: calc(20px + var(--safe-top)) 16px calc(176px + var(--safe-bottom));
+  padding: calc(20px + var(--safe-top)) 16px calc(158px + var(--safe-bottom));
 }
 
 .muted {
@@ -406,7 +406,7 @@ button.secondary.danger {
 .bar {
   position: fixed;
   right: 0;
-  bottom: calc(90px + var(--safe-bottom));
+  bottom: calc(72px + var(--safe-bottom));
   left: 0;
   z-index: 9;
   padding: 0 16px;
@@ -427,14 +427,14 @@ button.secondary.danger {
 
 .tabbar {
   position: fixed;
-  bottom: calc(10px + var(--safe-bottom));
+  bottom: calc(8px + var(--safe-bottom));
   left: 50%;
   z-index: 10;
   display: flex;
-  width: min(calc(100% - 24px), 420px);
-  padding: 6px;
+  width: min(calc(100% - 24px), 336px);
+  padding: 5px;
   border: 0.5px solid var(--glass-line);
-  border-radius: 36px;
+  border-radius: 29px;
   background: var(--glass);
   box-shadow: var(--glass-shadow);
   transform: translateX(-50%);
@@ -444,10 +444,10 @@ button.secondary.danger {
 
 .tab-indicator {
   position: absolute;
-  top: 6px;
-  bottom: 6px;
+  top: 5px;
+  bottom: 5px;
   left: 0;
-  border-radius: 30px;
+  border-radius: 24px;
   background: var(--accent-tint);
   will-change: transform, width;
 }
@@ -460,15 +460,15 @@ button.secondary.danger {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   width: auto;
-  min-height: 58px;
-  padding: 6px 4px;
-  border-radius: 30px;
+  min-height: 46px;
+  padding: 5px 4px;
+  border-radius: 24px;
   background: none;
   color: var(--ink);
-  font-size: 11px;
-  line-height: 13px;
+  font-size: 10px;
+  line-height: 12px;
   font-weight: 600;
   transition: color 0.25s ease, transform 0.2s var(--spring);
 }
@@ -564,7 +564,7 @@ button.secondary.danger {
 
 /* No Ready button on this screen, only the tab bar is left to clear. */
 .screen.vote {
-  padding-bottom: calc(96px + var(--safe-bottom));
+  padding-bottom: calc(80px + var(--safe-bottom));
 }
 
 .vote-clock {
@@ -587,6 +587,76 @@ button.secondary.danger {
 @keyframes vote-drain {
   to {
     transform: scaleX(0);
+  }
+}
+
+/* The vote is over: the chosen game lights up green, the rest fade back, and the bar fills until
+   the match starts. */
+.vote-clock.start > span {
+  background: var(--ready);
+  transform: scaleX(0);
+  animation: vote-fill var(--ring-ms, 2000ms) linear forwards;
+}
+
+@keyframes vote-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.list.games > li.chosen {
+  background: color-mix(in srgb, var(--ready) 16%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--ready);
+  animation: vote-chosen 0.5s ease-out;
+}
+
+.list.games > li.chosen .row-title {
+  color: var(--ready);
+  font-weight: 600;
+}
+
+.list.games > li.chosen .game-icon {
+  animation: vote-icon 0.6s var(--spring) 0.1s;
+}
+
+.list.games > li.chosen > .icon {
+  margin-left: 0;
+  color: var(--ready);
+  opacity: 1;
+  animation: vote-check 0.55s var(--spring) 0.15s backwards;
+}
+
+.list.games > li.dimmed {
+  opacity: 0.3;
+  animation: vote-dim 0.4s ease-out;
+}
+
+@keyframes vote-chosen {
+  from {
+    background-color: var(--surface);
+    box-shadow: inset 0 0 0 0 var(--ready);
+  }
+}
+
+@keyframes vote-icon {
+  40% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes vote-check {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+}
+
+@keyframes vote-dim {
+  from {
+    opacity: 1;
   }
 }
 
@@ -646,6 +716,17 @@ button.secondary.danger {
 
 @media (prefers-reduced-motion: reduce) {
   .vote-clock > span {
+    animation: none;
+  }
+
+  .vote-clock.start > span {
+    transform: none;
+  }
+
+  .list.games > li.chosen,
+  .list.games > li.chosen .game-icon,
+  .list.games > li.chosen > .icon,
+  .list.games > li.dimmed {
     animation: none;
   }
 }
