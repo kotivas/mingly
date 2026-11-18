@@ -123,18 +123,29 @@ function tableRanks(s: State): Set<number> {
 
 function legalThrows(s: State, seat: number): number[] {
   if (s.table.length >= s.cap) return [];
-  if (s.table.length === 0) return s.hands[seat].slice();
+  if (s.table.length === 0) return handOf(s, seat).slice();
   const ranks = tableRanks(s);
-  return s.hands[seat].filter((c) => ranks.has(rankOf(c)));
+  return handOf(s, seat).filter((c) => ranks.has(rankOf(c)));
 }
 
 function legalDefenses(s: State, seat: number): number[] {
   const open = s.table[s.table.length - 1];
   if (!open || open.d !== null) return [];
-  return s.hands[seat].filter((c) => beats(open.a, c, s.trump));
+  return handOf(s, seat).filter((c) => beats(open.a, c, s.trump));
 }
 
 // --- Seats ------------------------------------------------------------------------------
+
+// Seats are always valid indexes. Under noUncheckedIndexedAccess these helpers turn "possibly
+// undefined" into one explicit invariant check instead of `!` all over the code.
+function at<T>(items: readonly T[], i: number): T {
+  const item = items[i];
+  if (item === undefined) throw new Error(`durak: no seat ${i}`);
+  return item;
+}
+
+const handOf = (s: State, seat: number): number[] => at(s.hands, seat);
+const idOf = (s: State, seat: number): PlayerId => at(s.players, seat);
 
 function activeSeats(s: State): number[] {
   return s.players.map((_, i) => i).filter((i) => s.status[i] === 'in');
@@ -161,7 +172,7 @@ function pickThrower(s: State, start: number): number {
   for (let k = 0; k < n; k++) {
     const i = (start + k) % n;
     if (i === s.defender || s.status[i] !== 'in' || s.passed[i]) continue;
-    if (s.hands[i].length === 0) continue;
+    if (handOf(s, i).length === 0) continue;
     // With an empty table the attacker must lead; afterwards players without a matching card are skipped.
     if (s.table.length > 0 && legalThrows(s, i).length === 0) continue;
     return i;
@@ -178,7 +189,7 @@ function beginBout(s: State, attacker: number): void {
   s.table = [];
   s.passed = s.players.map(() => false);
   s.phase = 'attack';
-  s.cap = Math.min(s.bout === 1 ? FIRST_BOUT_LIMIT : BOUT_LIMIT, s.hands[s.defender].length);
+  s.cap = Math.min(s.bout === 1 ? FIRST_BOUT_LIMIT : BOUT_LIMIT, handOf(s, s.defender).length);
 }
 
 function refill(s: State): void {
@@ -191,7 +202,8 @@ function refill(s: State): void {
   order.push(s.defender);
   for (const i of order) {
     if (s.status[i] !== 'in') continue;
-    while (s.hands[i].length < HAND_SIZE && s.deck.length > 0) s.hands[i].push(s.deck.pop() as number);
+    const hand = handOf(s, i);
+    while (hand.length < HAND_SIZE && s.deck.length > 0) hand.push(s.deck.pop() as number);
   }
 }
 
@@ -200,7 +212,7 @@ function markOuts(s: State): void {
   if (s.deck.length > 0) return;
   const place = s.place.filter((p) => p !== null).length + 1;
   s.players.forEach((_, i) => {
-    if (s.status[i] === 'in' && s.hands[i].length === 0) {
+    if (s.status[i] === 'in' && handOf(s, i).length === 0) {
       s.status[i] = 'out';
       s.place[i] = place;
     }
@@ -218,9 +230,10 @@ function endBout(s: State, kind: BoutEnd, from?: number): void {
   const { attacker, defender } = s;
   s.previous = { bout: s.bout, table: s.table.map((p) => ({ a: p.a, d: p.d })), end: kind, attacker, defender };
   if (kind === 'taken') {
+    const taker = handOf(s, defender);
     for (const p of s.table) {
-      s.hands[defender].push(p.a);
-      if (p.d !== null) s.hands[defender].push(p.d);
+      taker.push(p.a);
+      if (p.d !== null) taker.push(p.d);
     }
   } else {
     for (const p of s.table) s.discard += p.d === null ? 1 : 2;
@@ -230,7 +243,7 @@ function endBout(s: State, kind: BoutEnd, from?: number): void {
   markOuts(s);
   const left = activeSeats(s);
   if (left.length <= 1) {
-    s.durak = left.length === 1 ? left[0] : null;
+    s.durak = left[0] ?? null;
     finish(s);
     return;
   }
@@ -243,7 +256,7 @@ function endBout(s: State, kind: BoutEnd, from?: number): void {
 }
 
 function lead(s: State, seat: number, card: number): void {
-  const hand = s.hands[seat];
+  const hand = handOf(s, seat);
   hand.splice(hand.indexOf(card), 1);
   s.table.push({ a: card, d: null });
   s.phase = 'defend';
@@ -251,7 +264,7 @@ function lead(s: State, seat: number, card: number): void {
 
 function afterDefense(s: State): void {
   s.passed = s.players.map(() => false);
-  if (s.hands[s.defender].length === 0 || s.table.length >= s.cap) {
+  if (handOf(s, s.defender).length === 0 || s.table.length >= s.cap) {
     endBout(s, 'beaten');
     return;
   }
@@ -288,7 +301,7 @@ function removeSeat(s: State, seat: number): void {
   if (s.status[seat] !== 'in') return;
   s.status[seat] = 'left';
   s.leaveOrder.push(seat);
-  s.discard += s.hands[seat].length;
+  s.discard += handOf(s, seat).length;
   s.hands[seat] = [];
   if (activeSeats(s).length <= 1) {
     finish(s);
@@ -338,11 +351,11 @@ export const durak: GameModule<State, Action, View> = {
     for (let r = 0; r < HAND_SIZE; r++) {
       for (let i = 0; i < n; i++) {
         lastDealt = deck.pop() as number;
-        hands[i].push(lastDealt);
+        hands[i]?.push(lastDealt);
       }
     }
     // With 6 players nothing is left, so the last dealt card names the trump.
-    const trump = suitOf(deck.length > 0 ? deck[0] : lastDealt);
+    const trump = suitOf(deck[0] ?? lastDealt);
 
     let first = 0;
     let lowest = RANKS;
@@ -406,13 +419,14 @@ export const durak: GameModule<State, Action, View> = {
       if (s.table.length === 0) return { ok: false, error: 'must_attack' };
       passTurn(s);
     } else {
-      const hand = s.hands[seat];
-      const at = hand.indexOf(action.card);
-      if (at < 0) return { ok: false, error: 'not_in_hand' };
+      const hand = handOf(s, seat);
+      const held = hand.indexOf(action.card);
+      if (held < 0) return { ok: false, error: 'not_in_hand' };
       if (s.phase === 'defend') {
         const open = s.table[s.table.length - 1];
+        if (!open || open.d !== null) return { ok: false, error: 'wrong_phase' };
         if (!beats(open.a, action.card, s.trump)) return { ok: false, error: 'cannot_beat' };
-        hand.splice(at, 1);
+        hand.splice(held, 1);
         open.d = action.card;
         afterDefense(s);
       } else {
@@ -421,7 +435,7 @@ export const durak: GameModule<State, Action, View> = {
         if (s.phase === 'attack') {
           lead(s, seat, action.card);
         } else {
-          hand.splice(at, 1);
+          hand.splice(held, 1);
           s.table.push({ a: action.card, d: null });
           afterThrowIn(s);
         }
@@ -437,13 +451,14 @@ export const durak: GameModule<State, Action, View> = {
     if (seat < 0 || seat !== actor(state)) return state;
 
     const s = structuredClone(state);
-    s.idle[seat] += 1;
-    if (s.idle[seat] >= MAX_IDLE_TURNS) {
+    const idle = (s.idle[seat] ?? 0) + 1;
+    s.idle[seat] = idle;
+    if (idle >= MAX_IDLE_TURNS) {
       removeSeat(s, seat);
     } else if (s.phase === 'defend') {
       startTaking(s);
     } else if (s.table.length === 0) {
-      lead(s, seat, weakestCard(s.hands[seat], s.trump));
+      lead(s, seat, weakestCard(handOf(s, seat), s.trump));
     } else {
       passTurn(s);
     }
@@ -461,14 +476,14 @@ export const durak: GameModule<State, Action, View> = {
 
   getTurn(state) {
     if (state.phase === 'finished') return { active: [], deadline: null };
-    return { active: [state.players[actor(state)]], deadline: state.deadline };
+    return { active: [idOf(state, actor(state))], deadline: state.deadline };
   },
 
   getView(state, viewer) {
     const s = state;
     const seat = viewer === null ? -1 : s.players.indexOf(viewer);
     const live = s.phase !== 'finished';
-    const id = (i: number): PlayerId => s.players[i];
+    const id = (i: number): PlayerId => idOf(s, i);
 
     let moves: View['moves'] = null;
     if (live && seat >= 0 && seat === actor(s)) {
@@ -482,12 +497,12 @@ export const durak: GameModule<State, Action, View> = {
     return {
       phase: s.phase,
       you: seat >= 0 ? id(seat) : null,
-      seats: s.players.map((p, i) => ({ id: p, count: s.hands[i].length, status: s.status[i], place: s.place[i] })),
-      hand: seat >= 0 ? s.hands[seat].slice() : null,
+      seats: s.players.map((p, i) => ({ id: p, count: handOf(s, i).length, status: at(s.status, i), place: at(s.place, i) })),
+      hand: seat >= 0 ? handOf(s, seat).slice() : null,
       moves,
       table: s.table.map((p) => ({ a: p.a, d: p.d })),
       trump: s.trump,
-      trumpCard: s.deck.length > 0 ? s.deck[0] : null,
+      trumpCard: s.deck[0] ?? null,
       deckCount: s.deck.length,
       discardCount: s.discard,
       attacker: live ? id(s.attacker) : null,
@@ -511,7 +526,7 @@ export const durak: GameModule<State, Action, View> = {
     let count = 0;
     s.players.forEach((p, i) => {
       const place = s.place[i];
-      if (s.status[i] === 'out' && place !== null) {
+      if (s.status[i] === 'out' && place !== null && place !== undefined) {
         placements.push({ playerId: p, place });
         count += 1;
       }
@@ -519,14 +534,15 @@ export const durak: GameModule<State, Action, View> = {
     // Whoever is still in the game (the durak, or the winner by forfeit) is behind them...
     const remaining = activeSeats(s);
     for (const i of remaining) {
-      placements.push({ playerId: s.players[i], place: count + 1 });
+      placements.push({ playerId: idOf(s, i), place: count + 1 });
     }
     count += remaining.length;
     // ...and the players who walked out are behind everybody, the last one to go ranks highest.
     for (let k = s.leaveOrder.length - 1; k >= 0; k--) {
       const i = s.leaveOrder[k];
+      if (i === undefined) continue;
       count += 1;
-      placements.push({ playerId: s.players[i], place: count });
+      placements.push({ playerId: idOf(s, i), place: count });
     }
 
     const stats: Record<PlayerId, Record<string, number>> = {};
