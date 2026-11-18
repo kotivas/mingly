@@ -9,8 +9,9 @@ import * as haptic from './haptics.js';
 import * as tictactoe from './games/tictactoe.js';
 import * as blackjack from './games/blackjack.js';
 import * as ultimo from './games/ultimo.js';
+import * as durak from './games/durak.js';
 
-const GAMES = { tictactoe, blackjack, ultimo };
+const GAMES = { tictactoe, blackjack, ultimo, durak };
 
 const tg = window.Telegram?.WebApp;
 const root = document.getElementById('app');
