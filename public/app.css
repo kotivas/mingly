@@ -606,7 +606,6 @@ button.secondary.danger {
 
 .list.games > li.chosen {
   background: color-mix(in srgb, var(--ready) 16%, var(--surface));
-  box-shadow: inset 0 0 0 2px var(--ready);
   animation: vote-chosen 0.5s ease-out;
 }
 

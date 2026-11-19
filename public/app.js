@@ -567,14 +567,13 @@ function buildGroupView() {
   g.voteSub = el('p', '', 'muted');
   g.voteClock = el('div', undefined, 'vote-clock');
   g.voteList = el('ul', undefined, 'list games');
-  g.voteHint = el('p', '', 'foot');
   g.vote = el('div', undefined, 'screen vote');
   g.vote.hidden = true;
   const voteHead = el('header', undefined, 'head vote-head');
   const voteText = el('div');
   voteText.append(g.voteTitle, g.voteSub);
   voteHead.append(voteText);
-  g.vote.append(voteHead, g.voteClock, g.voteList, g.voteHint);
+  g.vote.append(voteHead, g.voteClock, g.voteList);
 
   ui.views.group.replaceChildren(g.lobby, g.vote, g.game);
 }
@@ -918,7 +917,6 @@ function renderVoting() {
   if (chosen) {
     g.voteTitle.textContent = t('vote.chosen');
     g.voteSub.textContent = t('vote.starting');
-    g.voteHint.textContent = '';
     // The clock turns into a green bar that fills until the match starts.
     g.voteClock.dataset.deadline = 'chosen';
     g.voteClock.classList.add('start');
@@ -928,7 +926,6 @@ function renderVoting() {
   } else {
     g.voteTitle.textContent = t('vote.title');
     g.voteSub.textContent = isVoter ? t('vote.progress', { done, total: voting.players.length }) : t('vote.watching');
-    g.voteHint.textContent = t('vote.hint');
     g.voteClock.classList.remove('start');
     voteClock(voting);
   }
