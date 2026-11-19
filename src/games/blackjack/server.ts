@@ -382,6 +382,12 @@ export const blackjack: GameModule<State, Action, View> = {
     return next;
   },
 
+  // Left the match or lost all chips: no more rounds for this player, they watch the others.
+  isSpectating(state, playerId) {
+    const seat = state.seats.find((s) => s.id === playerId);
+    return seat !== undefined && (seat.status === 'left' || seat.chips <= 0);
+  },
+
   getTurn(state) {
     if (state.phase !== 'playing' || state.turn === -1) return { active: [], deadline: null };
     return { active: [state.seats[state.turn]!.id], deadline: state.deadline };

@@ -417,6 +417,12 @@ export const ultimo: GameModule<State, Action, View> = {
     return s;
   },
 
+  // Left the match or emptied their hand: out of the turn order, watching the others play.
+  isSpectating(state, playerId) {
+    const seat = state.players.indexOf(playerId);
+    return seat >= 0 && isGone(state, seat);
+  },
+
   getTurn(state) {
     if (state.status !== 'playing') return { active: [], deadline: null };
     const current = state.players[state.turn];

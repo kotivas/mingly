@@ -1120,3 +1120,14 @@ button.secondary.danger {
     animation: none;
   }
 }
+/* "You are watching": shown above the table to a player who is out of the game. */
+.watch-note {
+  width: fit-content;
+  margin: 0 auto 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--hint);
+  font-size: 13px;
+  line-height: 18px;
+}

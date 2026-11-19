@@ -9,9 +9,8 @@ import * as haptic from './haptics.js';
 import * as tictactoe from './games/tictactoe.js';
 import * as blackjack from './games/blackjack.js';
 import * as ultimo from './games/ultimo.js';
-import * as durak from './games/durak.js';
 
-const GAMES = { tictactoe, blackjack, ultimo, durak };
+const GAMES = { tictactoe, blackjack, ultimo };
 
 const tg = window.Telegram?.WebApp;
 const root = document.getElementById('app');
@@ -559,7 +558,9 @@ function buildGroupView() {
   g.back.addEventListener('click', onBackClick);
   g.game = el('div', undefined, 'screen');
   g.game.hidden = true;
-  g.game.append(g.board, g.toast, g.resign, g.back);
+  g.watch = el('div', t('game.spectating'), 'watch-note');
+  g.watch.hidden = true;
+  g.game.append(g.watch, g.board, g.toast, g.resign, g.back);
 
   g.voteTitle = el('h1');
   g.voteSub = el('p', '', 'muted');
@@ -1269,7 +1270,9 @@ function showEnd() {
 }
 
 function renderGame() {
-  const isPlayer = match.seat !== null;
+  // Out of the game (left, eliminated, finished) counts as watching: nothing left to resign from.
+  const watching = match.seat === null || match.spectating === true;
+  const isPlayer = !watching;
   const active = match.status === 'active';
   const myTurn = active && match.turn.active.includes(me);
 
@@ -1301,6 +1304,8 @@ function renderGame() {
     g.board.replaceChildren(el('p', t('game.unsupported'), 'muted'));
   }
 
+  g.watch.hidden = !(active && watching);
+  g.watch.textContent = t('game.spectating');
   g.back.hidden = active;
   g.resign.hidden = !(active && isPlayer);
   g.resign.textContent = confirmResign ? t('game.resignConfirm') : t('game.resign');

@@ -129,6 +129,13 @@ export interface GameModule<S, A, V> {
 
   /** Non-null once the match is over. Must rank every player exactly once. */
   getOutcome(state: S): GameOutcome | null;
+
+  /**
+   * True once the player can no longer take part in the running match (left it, was eliminated,
+   * already finished) and only watches. The player keeps seeing the table; the platform stops
+   * offering them "resign" and says that they are watching. Optional: without it nobody is.
+   */
+  isSpectating?(state: S, playerId: PlayerId): boolean;
 }
 
 // ---------------------------------------------------------------------------

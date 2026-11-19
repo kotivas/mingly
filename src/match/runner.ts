@@ -557,6 +557,8 @@ export class MatchRunner implements MatchPort {
           version: match.version,
           players: match.players,
           seat: seat === -1 ? null : seat,
+          // A player who has left or is out of the game only watches from here on.
+          spectating: seat !== -1 && (match.game.isSpectating?.(match.state, String(userId)) ?? false),
           view: match.game.getView(match.state, seat === -1 ? null : String(userId)),
           turn: {
             active: turn.active.map(Number),

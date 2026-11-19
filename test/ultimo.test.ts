@@ -149,3 +149,15 @@ describe('Ultimo: saved matches', () => {
     expect(ultimo.getView(s, 'b').places).toEqual([null, null]);
   });
 });
+
+describe('Ultimo: watching', () => {
+  it('a player who finished or left only watches, the others do not', () => {
+    let s = play(table([[R(3)], [R(7), R(8)], [G(4), G(5)]]), 'a', R(3));
+    expect(ultimo.isSpectating!(s, 'a')).toBe(true);
+    expect(ultimo.isSpectating!(s, 'b')).toBe(false);
+    s = ultimo.onPlayerLeave(s, 'b', ctx());
+    expect(ultimo.isSpectating!(s, 'b')).toBe(true);
+    expect(ultimo.isSpectating!(s, 'c')).toBe(false);
+    expect(ultimo.isSpectating!(s, 'nobody')).toBe(false);
+  });
+});
