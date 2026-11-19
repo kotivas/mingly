@@ -27,6 +27,8 @@ export const resultDelayMs = 1200;
 
 /** How long a closed bout stays on screen before the next one is shown. */
 const REVEAL_PAUSE_MS = 1400;
+/** Cards per row of my hand before it is split into several rows. */
+const MAX_PER_ROW = 9;
 const STAGGER_MS = 70;
 const MAX_DELAY_MS = 420;
 const CARD_ANIM_MS = 380;
@@ -284,7 +286,17 @@ function canGroup(attack, card) {
 function handNode(view, ctx, anim, state, moves, repaint) {
   const hand = sortedHand(view.hand ?? [], view.trump);
   const row = el('div', '', 'dk-hand');
-  row.style.setProperty('--n', String(hand.length));
+  // A big hand (after taking a few times) would overlap into unreadable slivers, so it goes into
+  // several rows that overlap vertically instead; the rank corner of every card stays visible.
+  const rowCount = Math.max(1, Math.ceil(hand.length / MAX_PER_ROW));
+  const perRow = Math.ceil(hand.length / rowCount) || 1;
+  const rows = [];
+  for (let i = 0; i < rowCount; i++) {
+    const part = el('div', '', 'dk-hand-row');
+    part.style.setProperty('--n', String(Math.min(perRow, hand.length - i * perRow)));
+    rows.push(part);
+    row.append(part);
+  }
   const attack = moves?.attack ?? null;
 
   const tap = (card) => {
@@ -310,7 +322,7 @@ function handNode(view, ctx, anim, state, moves, repaint) {
     return repaint();
   };
 
-  for (const card of hand) {
+  for (const [index, card] of hand.entries()) {
     const node = faceNode(card, view.trump, 'button');
     const legal = attack ? attack.cards.includes(card) : (moves?.defend ?? []).some((d) => d.cards.includes(card));
     node.disabled = !moves || !legal;
@@ -326,7 +338,7 @@ function handNode(view, ctx, anim, state, moves, repaint) {
     }
     anim.next.hand.add(card);
     node.addEventListener('click', () => tap(card));
-    row.append(node);
+    rows[Math.floor(index / perRow)]?.append(node);
   }
   return row;
 }

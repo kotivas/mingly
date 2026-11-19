@@ -248,6 +248,7 @@ function markOuts(s: State): void {
 }
 
 function finish(s: State): void {
+  for (const p of s.table) s.discard += p.d === null ? 1 : 2; // a forfeit can end the match mid-bout
   s.phase = 'finished';
   s.table = [];
   s.deadline = null;

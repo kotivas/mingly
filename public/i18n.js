@@ -139,6 +139,53 @@ const STRINGS = {
     'ul.pickColor': 'Выберите цвет',
     'ul.cancel': 'Отмена',
 
+    'game.name.durak': 'Дурак',
+
+    // Status line
+    'dk.line.lead': 'Ваш ход — одна карта или несколько одного достоинства',
+    'dk.line.add': 'Подкиньте карты или нажмите «Бито»',
+    'dk.line.defend': 'Отбейте карты или возьмите',
+    'dk.line.pick': 'Нажмите на карту, которую бьёте',
+    'dk.line.throw': '{name} берёт — подкидывайте',
+    'dk.line.durak': '{name} остаётся в дураках',
+    'dk.line.draw': 'Ничья',
+    'dk.line.over': 'Матч окончен',
+
+    // How a bout ended (shown for a moment before the next one)
+    'dk.result.beaten': 'Бито',
+    'dk.result.taken': '{name} берёт карты',
+    'dk.result.cancelled': 'Ход отменён',
+
+    // Buttons
+    'dk.take': 'Беру',
+    'dk.play': 'Выложить',
+    'dk.playCount': 'Выложить ({n})',
+    'dk.pass': 'Бито',
+    'dk.passTake': 'Хватит',
+
+    // Table
+    'dk.role.attack': 'Атака',
+    'dk.role.defend': 'Защита',
+    'dk.status.out': 'вышел',
+    'dk.status.left': 'сдался',
+    'dk.durak': 'Дурак',
+    'dk.trump': 'Козырь',
+    'dk.discard': 'Бито: {n}',
+    'dk.deck': { one: 'В колоде {n} карта', few: 'В колоде {n} карты', many: 'В колоде {n} карт', other: 'В колоде {n} карты' },
+    'dk.cards': { one: '{n} карта', few: '{n} карты', many: '{n} карт', other: '{n} карты' },
+
+    // Server error codes (err.<code>)
+    'err.not_your_turn': 'Сейчас не ваш ход',
+    'err.match_finished': 'Матч уже окончен',
+    'err.not_in_hand': 'У вас нет такой карты',
+    'err.cannot_beat': 'Эта карта не бьёт',
+    'err.rank_not_on_table': 'Подкидывать можно только то достоинство, что уже на столе',
+    'err.table_full': 'На столе уже максимум карт',
+    'err.must_attack': 'Сначала нужно сходить',
+    'err.wrong_phase': 'Сейчас так ходить нельзя',
+    'err.mixed_ranks': 'Первым ходом — карты одного достоинства',
+    'err.bad_target': 'Эту карту уже отбили',
+
     'game.watching': 'Вы наблюдаете. Ход: {names}',
     'game.yourTurn': 'Ваш ход',
     'game.turnOf': 'Ход игрока: {names}',
@@ -310,6 +357,53 @@ const STRINGS = {
 
     'ul.pickColor': 'Choose a color',
     'ul.cancel': 'Cancel',
+
+    'game.name.durak': 'Durak',
+
+    // Status line
+    'dk.line.lead': 'Your move — one card or several of the same rank',
+    'dk.line.add': 'Add cards or tap “Done”',
+    'dk.line.defend': 'Beat the cards or take them',
+    'dk.line.pick': 'Tap the card you are beating',
+    'dk.line.throw': '{name} is taking — throw in cards',
+    'dk.line.durak': '{name} is the durak',
+    'dk.line.draw': 'Draw',
+    'dk.line.over': 'Match over',
+
+    // How a bout ended (shown for a moment before the next one)
+    'dk.result.beaten': 'Beaten',
+    'dk.result.taken': '{name} takes the cards',
+    'dk.result.cancelled': 'Bout cancelled',
+
+    // Buttons
+    'dk.take': 'Take',
+    'dk.play': 'Play',
+    'dk.playCount': 'Play ({n})',
+    'dk.pass': 'Done',
+    'dk.passTake': 'Enough',
+
+    // Table
+    'dk.role.attack': 'Attack',
+    'dk.role.defend': 'Defend',
+    'dk.status.out': 'out',
+    'dk.status.left': 'left',
+    'dk.durak': 'Durak',
+    'dk.trump': 'Trump',
+    'dk.discard': 'Discard: {n}',
+    'dk.deck': { one: '{n} card in the deck', other: '{n} cards in the deck' },
+    'dk.cards': { one: '{n} card', other: '{n} cards' },
+
+    // Server error codes (err.<code>)
+    'err.not_your_turn': 'It is not your turn',
+    'err.match_finished': 'The match is already over',
+    'err.not_in_hand': 'You do not have that card',
+    'err.cannot_beat': 'That card does not beat it',
+    'err.rank_not_on_table': 'You can only add a rank that is already on the table',
+    'err.table_full': 'The table is full',
+    'err.must_attack': 'You have to lead a card first',
+    'err.wrong_phase': 'You cannot do that right now',
+    'err.mixed_ranks': 'A lead must be cards of one rank',
+    'err.bad_target': 'That card is already beaten',
 
     'game.watching': 'You are spectating. Turn: {names}',
     'game.yourTurn': 'Your turn',

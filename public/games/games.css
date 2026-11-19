@@ -1546,10 +1546,23 @@ button.dk-card {
   --aw: calc(min(100vw, 560px) - 122px);
   container-type: inline-size;
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  justify-content: flex-end;
   min-width: 0;
   min-height: calc(var(--dk-mine-cw) * 1.4 + 18px);
   padding-top: 16px;
+}
+
+/* One row of cards; a big hand is split into rows that overlap vertically, so that the rank
+   corner of every card stays readable. */
+.dk-hand-row {
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.dk-hand-row + .dk-hand-row {
+  margin-top: calc(var(--dk-mine-cw) * -0.64);
 }
 
 @supports (width: 1cqw) {
