@@ -1235,7 +1235,7 @@ function countUp(node, from, to, ms = 900) {
 function showEnd() {
   if (!match || match.status === 'active' || g.game.hidden) return;
   hideEnd();
-  if (match.seat !== null) finishHaptic(match);
+  if (match.seat !== null || match.players?.includes(me)) finishHaptic(match);
 
   const overlay = el('div', undefined, `end ${endKind()}`);
   overlay.setAttribute('role', 'dialog');
@@ -1271,8 +1271,8 @@ function showEnd() {
 }
 
 function renderGame() {
-  // Out of the game (left, eliminated, finished) counts as watching: nothing left to resign from.
-  const watching = match.seat === null || match.spectating === true;
+  // The server sends no seat to somebody who is out of the game: they watch like any spectator.
+  const watching = match.seat === null;
   const isPlayer = !watching;
   const active = match.status === 'active';
   const myTurn = active && match.turn.active.includes(me);

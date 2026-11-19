@@ -258,6 +258,8 @@ export class MatchRunner implements MatchPort {
     const match = this.active.get(groupId);
     if (!match) return Promise.resolve({ ok: false, error: 'no_match' });
     if (!match.players.includes(userId)) return Promise.resolve({ ok: false, error: 'not_a_player' });
+    // Somebody who is out of the game only watches and cannot act any more.
+    if (!this.isPlaying(match, userId)) return Promise.resolve({ ok: false, error: 'not_a_player' });
 
     // Note: no await before enqueue, so actions keep the order they arrived in.
     return this.enqueue(match, async () => {
@@ -539,6 +541,17 @@ export class MatchRunner implements MatchPort {
   }
 
   /** The `match` message for one viewer; players see their own view, everyone else a spectator view. */
+  /** Whether the user still takes part in the match: they sit at the table and are not out of the game. */
+  private isPlaying(match: ActiveMatch, userId: number): boolean {
+    if (!match.players.includes(userId)) return false;
+    try {
+      return !(match.game.isSpectating?.(match.state, String(userId)) ?? false);
+    } catch (err) {
+      this.log.error('Game threw in isSpectating', { matchId: match.id, userId, err });
+      return true;
+    }
+  }
+
   private message(
     match: ActiveMatch,
     userId: number,
@@ -546,7 +559,9 @@ export class MatchRunner implements MatchPort {
     result?: MatchResult,
   ): string | null {
     try {
-      const seat = match.players.indexOf(userId);
+      // A player who has left or is out of the game becomes a spectator for real: no seat, and the
+      // public view of the table. The result (places, rating) still reaches them by user id.
+      const seat = this.isPlaying(match, userId) ? match.players.indexOf(userId) : -1;
       const turn = match.game.getTurn(match.state);
       return JSON.stringify({
         type: 'match',
@@ -557,8 +572,6 @@ export class MatchRunner implements MatchPort {
           version: match.version,
           players: match.players,
           seat: seat === -1 ? null : seat,
-          // A player who has left or is out of the game only watches from here on.
-          spectating: seat !== -1 && (match.game.isSpectating?.(match.state, String(userId)) ?? false),
           view: match.game.getView(match.state, seat === -1 ? null : String(userId)),
           turn: {
             active: turn.active.map(Number),

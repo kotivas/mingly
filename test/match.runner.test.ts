@@ -590,6 +590,24 @@ describe.skipIf(!TEST_DATABASE_URL)('MatchRunner (postgres)', () => {
       expect(await rt.runner.handleLeave(4242, id(rt, 0))).toEqual({ ok: false, error: 'no_match' });
     });
 
+    it('turns a player who has left into a real spectator: no seat, the public view, no actions', async () => {
+      rt = makeRuntime(base, { gameId: 'blackjack' });
+      const [a, b] = await startMatch(rt, [0, 1, 2]);
+      const leaver = id(rt, 0);
+      expect(typeof a!.match.seat).toBe('number');
+      expect(a!.match.view.you).toBe(String(leaver));
+
+      expect(await rt.runner.handleLeave(rt.groupId, leaver)).toEqual({ ok: true });
+      await until(() => a!.match.seat === null, 'the leaver to become a spectator');
+      expect(a!.match.view.you).toBeNull();
+      expect(a!.match.players).toContain(leaver); // still in the match for the result
+      expect(await rt.runner.handleAction(rt.groupId, leaver, { type: 'stand' })).toEqual({ ok: false, error: 'not_a_player' });
+
+      // The others are still players.
+      expect(typeof b!.match.seat).toBe('number');
+      expect(b!.match.view.you).toBe(String(id(rt, 1)));
+    });
+
     it('leaving twice is harmless', async () => {
       const [a] = await startMatch(rt);
       const { o } = xo(rt, a!);

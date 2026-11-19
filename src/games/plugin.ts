@@ -132,8 +132,9 @@ export interface GameModule<S, A, V> {
 
   /**
    * True once the player can no longer take part in the running match (left it, was eliminated,
-   * already finished) and only watches. The player keeps seeing the table; the platform stops
-   * offering them "resign" and says that they are watching. Optional: without it nobody is.
+   * already finished). The platform then treats them as a spectator of the rest of the match: they
+   * have no seat, get `getView(state, null)` and cannot act or resign. They stay in the match for
+   * the result, so `getOutcome` must still rank them. Optional: without it nobody is.
    */
   isSpectating?(state: S, playerId: PlayerId): boolean;
 }

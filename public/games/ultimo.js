@@ -122,15 +122,10 @@ function getMemory(host) {
 function statusLine(view, youOut, name) {
   let text = '';
   let mine = false;
-  const you = view.you === null ? -1 : view.players.indexOf(view.you);
-  const youPlace = you >= 0 && view.counts[you] === 0 ? (view.places?.[you] ?? null) : null;
   if (view.phase === 'finished') {
     text = view.winner ? t('ul.won', { name: name(view.winner) }) : '';
   } else if (youOut) {
     text = t('ul.youLeft');
-  } else if (youPlace !== null) {
-    // I have emptied my hand; the others play on and I watch.
-    text = t('ul.youPlaced', { n: youPlace });
   } else if (view.you === null) {
     text = t('game.watching', { names: name(view.turn) });
   } else if (view.turn === view.you) {
@@ -262,16 +257,16 @@ function handBlock(view, canAct, m, host, animate, opening) {
 function tileBlock(view, seat, ctx, bumped) {
   const turn = view.phase === 'playing' && view.turn === view.you;
   const tile = el('div', null, 'ul-tile' + (turn ? ' active' : ''));
+  // After the match: my place, and a tick if I was first.
   const place = view.places?.[seat] ?? null;
-  // Emptied my hand: a tick instead of a zero, and my place under it.
-  const finished = place !== null && view.counts[seat] === 0;
   const label = place !== null ? t('ul.place', { n: place }) : view.scores ? t('ul.pts', { n: view.scores[seat] }) : '';
+  const won = view.winner !== null && view.winner === view.you;
   tile.append(
     el('div', label, 'ul-tile-label'),
     avatarWithRing(ctx, view.you, turn),
-    el('span', finished ? '✓' : String(view.counts[seat]), 'ul-mycount' + (finished ? ' top' : '') + (bumped ? ' ul-bump' : '')),
+    el('span', String(view.counts[seat]), 'ul-mycount' + (won ? ' top' : '') + (bumped ? ' ul-bump' : '')),
   );
-  tile.setAttribute('aria-label', `${ctx.name(view.you)} (${t('group.you')}): ${finished ? t('ul.place', { n: place }) : t('ul.cards', { n: view.counts[seat] })}`);
+  tile.setAttribute('aria-label', `${ctx.name(view.you)} (${t('group.you')}): ${t('ul.cards', { n: view.counts[seat] })}`);
   return tile;
 }
 
@@ -339,7 +334,6 @@ export function render(host, ctx) {
   const you = view.you === null ? -1 : view.players.indexOf(view.you);
   const youOut = you >= 0 && view.out[you];
   const iAmPlayer = you >= 0 && !youOut;
-  const youDone = iAmPlayer && view.counts[you] === 0 && (view.places?.[you] ?? null) !== null;
 
   const table = el('div', null, 'ul-table');
   table.append(statusLine(view, youOut, name));
@@ -350,7 +344,7 @@ export function render(host, ctx) {
   });
   table.append(players, centerBlock(view, ctx, m, animate));
 
-  if (iAmPlayer && !youDone && view.phase === 'playing') table.append(actionsBlock(view, canAct, send));
+  if (iAmPlayer && view.phase === 'playing') table.append(actionsBlock(view, canAct, send));
 
   let counts = m.hand;
   if (iAmPlayer) {
