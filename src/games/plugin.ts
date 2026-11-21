@@ -33,7 +33,18 @@ export interface GameManifest {
   turnTimeoutMs: number | null;
   /** If true, getView() differs per player and cannot be broadcast as-is. */
   hasHiddenInfo: boolean;
+  /**
+   * Who can play the game:
+   *  - `public`   every group offers it in the vote;
+   *  - `test`     only the test group (TEST_GROUP_ID) offers it, for trying a game before release;
+   *  - `disabled` no group offers it. Matches of it that are already running still finish.
+   */
+  availability: GameAvailability;
 }
+
+export type GameAvailability = 'public' | 'test' | 'disabled';
+
+export const GAME_AVAILABILITIES: readonly GameAvailability[] = ['public', 'test', 'disabled'];
 
 // ---------------------------------------------------------------------------
 // Runtime context (provided by the platform)
@@ -179,6 +190,9 @@ export class GameRegistry {
       throw new Error(`Invalid player range for game: ${id}`);
     }
     if (!(ratingWeight > 0)) throw new Error(`Invalid rating weight for game: ${id}`);
+    if (!GAME_AVAILABILITIES.includes(module.manifest.availability)) {
+      throw new Error(`Invalid availability for game: ${id}`);
+    }
     this.games.set(id, module);
   }
 
@@ -195,6 +209,13 @@ export class GameRegistry {
   /** Every registered game, in registration order. The lobby offers these for the vote. */
   list(): AnyGameModule[] {
     return [...this.games.values()];
+  }
+
+  /** Games a group may offer in its vote: `public` ones, plus `test` ones in the test group. */
+  listAvailable(testGroup: boolean): AnyGameModule[] {
+    return [...this.games.values()].filter(
+      (g) => g.manifest.availability === 'public' || (testGroup && g.manifest.availability === 'test'),
+    );
   }
 
   /** Games that can be started with exactly `readyCount` players. Used by the voting step. */

@@ -19,6 +19,8 @@ export interface HubHandlers {
 export interface HubOptions extends HubHandlers {
   /** Games the players vote on. Takes precedence over `limits`. */
   games?: readonly GameOption[];
+  /** Games the test group votes on instead of `games` (public ones plus the ones in testing). */
+  testGames?: readonly GameOption[];
   /** A room that always plays one game, without voting. */
   limits?: GameLimits;
   /** Tie-break between games with equal votes; Math.random by default. */
@@ -34,6 +36,12 @@ export interface HubOptions extends HubHandlers {
 interface Attached {
   groupId: number;
   userId: number;
+}
+
+/** Where a connection comes from. */
+export interface ConnectOptions {
+  /** The group is the test group and gets `HubOptions.testGames`. */
+  testGroup?: boolean;
 }
 
 export type ConnectResult = { ok: true } | { ok: false; code: 'too_many_connections' };
@@ -60,7 +68,7 @@ export class LobbyHub {
     this.now = opts.now ?? Date.now;
   }
 
-  connect(groupId: number, user: LobbyUser, conn: Connection): ConnectResult {
+  connect(groupId: number, user: LobbyUser, conn: Connection, options: ConnectOptions = {}): ConnectResult {
     if (this.attached.has(conn)) return { ok: true };
 
     let userConns = 0;
@@ -69,7 +77,7 @@ export class LobbyHub {
     }
     if (userConns >= this.maxPerUser) return { ok: false, code: 'too_many_connections' };
 
-    const room = this.roomFor(groupId);
+    const room = this.roomFor(groupId, options.testGroup ?? false);
     room.connectionOpened(user);
     this.attached.set(conn, { groupId, userId: user.userId });
     let set = this.byGroup.get(groupId);
@@ -166,16 +174,23 @@ export class LobbyHub {
     return this.rooms.size;
   }
 
-  private config(): readonly GameOption[] | GameLimits {
-    const { games, limits } = this.opts;
+  private config(testGroup: boolean): readonly GameOption[] | GameLimits {
+    const { games, testGames, limits } = this.opts;
+    if (testGroup && testGames && testGames.length > 0) return testGames;
     if (games && games.length > 0) return games;
     if (limits) return limits;
     throw new Error('LobbyHub needs `games` or `limits`');
   }
 
-  private roomFor(groupId: number): Room {
+  private roomFor(groupId: number, testGroup = false): Room {
     let room = this.rooms.get(groupId);
-    if (!room) this.rooms.set(groupId, (room = new Room(this.config(), { random: this.opts.random, voteMs: this.opts.voteMs })));
+    if (!room) {
+      this.rooms.set(groupId, (room = new Room(this.config(testGroup), { random: this.opts.random, voteMs: this.opts.voteMs })));
+    } else if (testGroup !== room.testGroup) {
+      // A room restored after a restart is made before anybody connects; the first connection says
+      // which kind of group it is.
+      room.useGames(this.config(testGroup), testGroup);
+    }
     return room;
   }
 

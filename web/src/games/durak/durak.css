@@ -1,0 +1,583 @@
+/* ==========================================================================
+   Durak (.dk-*): card game, 2-6 players.
+   Same table as Blackjack: the other players on top, the stock and the cards in play in the
+   middle, my hand and my tile at the bottom. Shared tokens come from styles/tokens.css; hard-coded
+   colours are only used for the card faces and backs, which are part of the object itself.
+   Works in light and dark theme.
+   ========================================================================== */
+
+@property --dk-ring {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
+@property --dk-ring-color {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #e11d48;
+}
+
+/* In a match the Ready button is gone: only the tab bar is left to reserve room for. */
+.screen:has(.dk-table) {
+  padding-bottom: calc(96px + var(--safe-bottom));
+}
+
+.dk-table {
+  /* Height taken by everything around the table (header, back/resign, tab bar).
+     Tune this one number if the table ends up too tall or too short. */
+  --dk-chrome: 230px;
+  --dk-cw: clamp(38px, min(12.5vw, 8dvh), 60px);
+  --dk-mine-cw: clamp(48px, min(14vw, 9.5dvh), 72px);
+  --dk-red: #d6293a;
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: calc(var(--tg-viewport-stable-height, 100dvh) - var(--dk-chrome) - var(--safe-top) - var(--safe-bottom));
+  font-family: var(--font);
+  color: var(--ink);
+}
+
+/* The status line ------------------------------------------------------------ */
+
+.dk-line {
+  min-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--hint);
+}
+
+.dk-line.mine {
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+/* Other players: no cards, just who they are and how many are left. -------------- */
+
+.dk-players {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.dk-player {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  max-width: 88px;
+  min-width: 0;
+  text-align: center;
+  transition: opacity 0.2s ease;
+}
+
+.dk-player .av {
+  --size: 46px;
+}
+
+.dk-player.inactive,
+.dk-tile.inactive {
+  opacity: 0.45;
+}
+
+/* Whose turn it is, and how long is left: a ring around the avatar (or my tile, which has no
+   avatar). It drains over the turn and turns red near the end. */
+.dk-av {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.dk-ring {
+  position: absolute;
+  inset: -5px;
+  padding: 3px;
+  border-radius: 50%;
+  background: conic-gradient(var(--dk-ring-color) var(--dk-ring), var(--fill) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  animation:
+    dk-ring var(--dk-ring-ms) linear var(--dk-ring-delay) forwards,
+    dk-ring-color var(--dk-ring-ms) linear var(--dk-ring-delay) forwards;
+}
+
+/* No clock for this turn: a plain full ring. */
+.dk-ring.static {
+  --dk-ring-color: var(--accent);
+  animation: none;
+}
+
+.dk-tile > .dk-ring {
+  inset: -4px;
+  border-radius: 24px;
+}
+
+.dk-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 16px;
+  color: var(--hint);
+}
+
+.dk-player.active .dk-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Attacker / defender of the current bout. */
+.dk-role {
+  min-width: 8px;
+  padding: 0 7px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+}
+
+.dk-role.attack {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+.dk-role.defend {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.dk-role.none {
+  visibility: hidden;
+}
+
+/* Cards left: a number with a small card outline in front of it. */
+.dk-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dk-count:not(:empty)::before {
+  content: '';
+  width: 10px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+  opacity: 0.55;
+}
+
+.dk-status {
+  min-height: 14px;
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--hint);
+}
+
+/* Cards ------------------------------------------------------------------------ */
+
+/* Buttons are reset first; the card rules below are more specific and win. */
+button.dk-card {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dk-table .dk-card {
+  --cw: var(--dk-cw);
+  position: relative;
+  box-sizing: border-box;
+  display: block;
+  flex: none;
+  width: var(--cw);
+  aspect-ratio: 5 / 7;
+  border-radius: calc(var(--cw) * 0.15);
+  background: #fafafa;
+  color: #111114;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+  opacity: 1;
+  overflow: hidden;
+  user-select: none;
+}
+
+.dk-table .dk-card.red {
+  color: var(--dk-red);
+}
+
+/* Rank and suit in the corner, so a card that is partly covered can still be read. */
+.dk-r {
+  position: absolute;
+  top: calc(var(--cw) * 0.07);
+  left: calc(var(--cw) * 0.1);
+  font-size: calc(var(--cw) * 0.34);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.dk-s {
+  position: absolute;
+  top: calc(var(--cw) * 0.42);
+  left: calc(var(--cw) * 0.1);
+  font-size: calc(var(--cw) * 0.26);
+  line-height: 1;
+}
+
+.dk-big {
+  position: absolute;
+  right: calc(var(--cw) * 0.08);
+  bottom: calc(var(--cw) * 0.08);
+  font-size: calc(var(--cw) * 0.5);
+  line-height: 1;
+  opacity: 0.92;
+}
+
+/* A trump carries a bar in the accent colour, so it stands out on the table and in the hand. */
+.dk-card.trump::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--cw) * 0.07);
+  background: var(--accent);
+}
+
+.dk-table .dk-card.dk-back {
+  background:
+    repeating-linear-gradient(135deg, #1c1c1e 0 3px, transparent 3px 8px),
+    #fafafa;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), inset 0 0 0 3px #fafafa;
+}
+
+/* The stock and the table ------------------------------------------------------- */
+
+.dk-center {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  justify-items: center;
+  gap: 10px;
+  margin-block: auto;
+}
+
+/* The deck face down with the trump card turned sideways under it. */
+.dk-stock {
+  position: relative;
+  width: calc(var(--dk-cw) * 1.7);
+  height: calc(var(--dk-cw) * 1.4);
+}
+
+.dk-stock .dk-back {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+}
+
+.dk-stock .dk-trumpcard {
+  position: absolute;
+  top: 0;
+  left: calc(var(--dk-cw) * 0.5);
+  rotate: 90deg;
+}
+
+/* Cards left in the deck. */
+.dk-deck-n {
+  position: absolute;
+  bottom: -6px;
+  left: calc(var(--dk-cw) - 16px);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 0 0 2px var(--ground);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The deck is gone: only the trump suit is left to remember. */
+.dk-trump-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: calc(var(--dk-cw) * 0.95);
+  line-height: 1;
+  color: var(--ink);
+}
+
+.dk-trump-mark.red {
+  color: var(--dk-red);
+}
+
+.dk-field {
+  display: grid;
+  grid-template-columns: repeat(3, calc(var(--dk-cw) * 1.32));
+  gap: 6px;
+  justify-content: center;
+  align-content: start;
+  /* Room for two rows from the start, so the table does not jump when a fourth card arrives. */
+  min-height: calc(var(--dk-cw) * 3.4 + 6px);
+}
+
+.dk-pair {
+  position: relative;
+  height: calc(var(--dk-cw) * 1.62);
+}
+
+.dk-pair > .dk-card.def {
+  position: absolute;
+  top: calc(var(--dk-cw) * 0.2);
+  left: calc(var(--dk-cw) * 0.32);
+  z-index: 1;
+  rotate: 7deg;
+}
+
+/* The card the defender has to answer. */
+.dk-pair.open > .dk-card:first-child {
+  box-shadow: 0 0 0 2px var(--accent), 0 2px 8px rgba(0, 0, 0, 0.3);
+  animation: dk-open 1.2s ease-in-out infinite;
+}
+
+.dk-discard {
+  grid-column: 1 / -1;
+}
+
+/* Actions ----------------------------------------------------------------------- */
+
+.dk-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.dk-actions button {
+  min-height: 52px;
+  padding: 0 8px;
+  border-radius: 16px;
+}
+
+/* My hand + tile: my cards are the biggest thing on the table. ---------------------- */
+
+.dk-me {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  align-items: end;
+  gap: 10px;
+}
+
+.dk-hand {
+  /* Width of the row, for the overlap below. Without container query units the viewport width
+     less the screen padding, the tile and the gap stands in for it. */
+  --aw: calc(min(100vw, 560px) - 122px);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: calc(var(--dk-mine-cw) * 1.4 + 18px);
+  padding-top: 16px;
+}
+
+/* One row of cards; a big hand is split into rows that overlap vertically, so that the rank
+   corner of every card stays readable. */
+.dk-hand-row {
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.dk-hand-row + .dk-hand-row {
+  margin-top: calc(var(--dk-mine-cw) * -0.64);
+}
+
+@supports (width: 1cqw) {
+  .dk-hand .dk-card {
+    --aw: 100cqw;
+  }
+}
+
+.dk-hand .dk-card {
+  --cw: var(--dk-mine-cw);
+  transition: translate 0.18s var(--spring), filter 0.18s;
+}
+
+/* Cards overlap just enough to fit the row; a small gap while the hand is small. */
+.dk-hand .dk-card + .dk-card {
+  margin-left: calc(-1 * max(-4px, (var(--n) * var(--cw) - var(--aw)) / max(1, var(--n) - 1)));
+}
+
+.dk-hand .dk-card.playable {
+  translate: 0 -12px;
+}
+
+.dk-hand .dk-card.dim {
+  filter: saturate(0.5) brightness(0.88);
+}
+
+.dk-table button.dk-card:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.dk-table button.dk-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  z-index: 4;
+}
+
+.dk-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  align-self: stretch;
+  padding: 10px 6px;
+  border-radius: 20px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.dk-tile-label {
+  min-height: 14px;
+  font-size: 12px;
+  line-height: 14px;
+  color: var(--hint);
+}
+
+/* The number of cards in my hand. */
+.dk-mycount {
+  font-size: 40px;
+  line-height: 42px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Short screens (small phones, Telegram's chrome eats height) ------------------ */
+
+@media (max-height: 700px) {
+  .dk-table {
+    --dk-chrome: 214px;
+    gap: 8px;
+  }
+
+  .dk-player .av {
+    --size: 38px;
+  }
+
+  .dk-mycount {
+    font-size: 32px;
+    line-height: 34px;
+  }
+
+  .dk-actions button {
+    min-height: 44px;
+  }
+
+  .dk-hand {
+    padding-top: 10px;
+  }
+}
+
+/* Animation -------------------------------------------------------------------
+   Classes are set by durak.js only on what is new or changed, so re-painting the table does
+   not replay anything. */
+
+@keyframes dk-ring {
+  from { --dk-ring: 100%; }
+  to   { --dk-ring: 0%; }
+}
+
+@keyframes dk-ring-color {
+  0%, 65% { --dk-ring-color: var(--accent); }
+  100%    { --dk-ring-color: var(--danger); }
+}
+
+/* A card lands on the table. */
+@keyframes dk-play {
+  from { translate: 0 80px; scale: 0.7; opacity: 0; }
+  to   { translate: 0 0; scale: 1; opacity: 1; }
+}
+
+/* A card joins my hand. */
+@keyframes dk-in {
+  from { translate: 0 -150px; scale: 0.6; opacity: 0; }
+  to   { translate: 0 0; scale: 1; opacity: 1; }
+}
+
+/* The opening deal. */
+@keyframes dk-deal {
+  from { opacity: 0; transform: translate(40px, -48px) rotate(8deg) scale(0.85); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes dk-bump {
+  40% { scale: 1.3; }
+}
+
+@keyframes dk-open {
+  50% { box-shadow: 0 0 0 4px var(--accent-tint), 0 2px 8px rgba(0, 0, 0, 0.3); }
+}
+
+.dk-field .dk-card.dk-play { animation: dk-play 0.36s var(--spring) backwards; }
+.dk-hand .dk-card.dk-in { animation: dk-in 0.38s var(--spring) backwards; }
+.dk-hand .dk-card.dk-deal { animation: dk-deal 0.38s var(--spring) var(--d, 0ms) backwards; }
+.dk-bump { animation: dk-bump 0.3s var(--spring); }
+
+/* Decorative motion off; the turn ring stays because it is information, not decoration. */
+@media (prefers-reduced-motion: reduce) {
+  .dk-bump,
+  .dk-pair.open > .dk-card:first-child,
+  .dk-field .dk-card.dk-play,
+  .dk-hand .dk-card.dk-in,
+  .dk-hand .dk-card.dk-deal {
+    animation: none;
+  }
+
+  .dk-hand .dk-card {
+    transition: none;
+  }
+}
+
+/* Selecting cards to play together, and picking which open card to beat ------------------ */
+
+.dk-hand .dk-card.sel {
+  translate: 0 -20px;
+  z-index: 3;
+  box-shadow: 0 0 0 2px var(--accent), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.dk-actions .wide {
+  grid-column: 1 / -1;
+}
+
+/* An open card the picked card can beat. */
+.dk-pair.target > .dk-card:first-child {
+  cursor: pointer;
+  box-shadow: 0 0 0 3px var(--accent), 0 2px 10px rgba(0, 0, 0, 0.35);
+}

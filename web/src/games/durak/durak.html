@@ -1,0 +1,66 @@
+<!-- Durak table. Each <template> is one piece of it; durak.js clones and fills them. -->
+
+<template id="line"><div class="dk-line"></div></template>
+<template id="players"><div class="dk-players"></div></template>
+
+<!-- Another player: avatar (with the turn ring), name, role, card count, status. -->
+<template id="player">
+  <div class="dk-player">
+    <div class="dk-av" data-ref="face"><span data-ref="avatar"></span></div>
+    <div class="dk-name" data-ref="name"></div>
+    <span class="dk-role" data-ref="role"></span>
+    <span class="dk-count" data-ref="count"></span>
+    <div class="dk-status" data-ref="status"></div>
+  </div>
+</template>
+
+<!-- The role chip of a player: attack, defend, or an empty one that keeps the row's height. -->
+<template id="role"><span class="dk-role"></span></template>
+
+<!-- Stock: the trump card, the face-down deck and its size, or the trump suit once the deck is gone. -->
+<template id="stock">
+  <div class="dk-stock">
+    <span data-ref="trumpCard"></span>
+    <span class="dk-card dk-back" data-ref="back"></span>
+    <span class="dk-deck-n" data-ref="deckN"></span>
+    <span class="dk-trump-mark" data-ref="mark"></span>
+  </div>
+</template>
+
+<template id="center">
+  <div class="dk-center">
+    <span data-ref="stock"></span>
+    <span data-ref="field"></span>
+    <div class="dk-discard muted small" data-ref="discard"></div>
+  </div>
+</template>
+
+<template id="field"><div class="dk-field"></div></template>
+<template id="pair"><div class="dk-pair"></div></template>
+
+<!-- A card face: a <span> on the table, a <button> in my hand. -->
+<template id="card-span">
+  <span class="dk-card"><span class="dk-r" data-ref="rank"></span><span class="dk-s" data-ref="suit"></span><span class="dk-big" data-ref="big"></span></span>
+</template>
+<template id="card-button">
+  <button type="button" class="dk-card"><span class="dk-r" data-ref="rank"></span><span class="dk-s" data-ref="suit"></span><span class="dk-big" data-ref="big"></span></button>
+</template>
+
+<template id="actions"><div class="dk-actions"></div></template>
+<template id="action"><button type="button"></button></template>
+
+<template id="hand"><div class="dk-hand"></div></template>
+<template id="hand-row"><div class="dk-hand-row"></div></template>
+
+<!-- My tile: my role or status and how many cards I hold; the turn ring goes around it. -->
+<template id="me">
+  <div class="dk-me">
+    <span data-ref="hand"></span>
+    <div class="dk-tile" data-ref="tile">
+      <div class="dk-tile-label" data-ref="label"></div>
+      <span class="dk-mycount" data-ref="count"></span>
+    </div>
+  </div>
+</template>
+
+<template id="ring"><span class="dk-ring"></span></template>

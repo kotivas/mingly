@@ -1,0 +1,79 @@
+<!-- Ultimo table. Each <template> is one piece of it; ultimo.js clones and fills them. -->
+
+<template id="table"><div class="ul-table"></div></template>
+<template id="line"><div class="ul-line"></div></template>
+<template id="players"><div class="ul-players"></div></template>
+
+<!-- Another player: avatar (with the turn ring when it is their move), name, cards left, status. -->
+<template id="player">
+  <div class="ul-player">
+    <span data-ref="avatar"></span>
+    <div class="ul-name" data-ref="name"></div>
+    <span class="ul-count" data-ref="count"></span>
+    <div class="ul-status" data-ref="status"></div>
+  </div>
+</template>
+
+<template id="avatar"><span class="ul-av"><span data-ref="avatar"></span></span></template>
+<template id="ring"><span class="ul-ring"></span></template>
+
+<!-- The middle: the deck and the discard pile, below them the current colour and the direction. -->
+<template id="center">
+  <div class="ul-center">
+    <div class="ul-piles">
+      <button type="button" class="ul-deck" data-ref="deck">
+        <span class="ul-back"></span>
+        <span class="ul-deck-n" data-ref="deckN"></span>
+      </button>
+      <div class="ul-disc" data-ref="disc"></div>
+    </div>
+    <div class="ul-meta">
+      <span class="ul-chip" data-ref="chip">
+        <i class="ul-dot" data-ref="dot"></i>
+        <span data-ref="colorName"></span>
+      </span>
+      <span class="ul-dir" role="img" data-ref="dir"></span>
+    </div>
+  </div>
+</template>
+
+<template id="actions">
+  <div class="ul-actions">
+    <button type="button" data-ref="draw" data-i18n="ul.draw"></button>
+    <button type="button" class="tint" data-ref="pass" data-i18n="ul.pass"></button>
+  </div>
+</template>
+
+<!-- A card face: a <span> on the pile, a <button> in my hand. The shape is dropped for wild cards. -->
+<template id="card-span">
+  <span class="ul-card" role="img"><span class="ul-k" data-ref="corner"></span><span class="ul-mid"><span class="ul-v" data-ref="value"></span></span><span class="ul-s" data-ref="shape"></span></span>
+</template>
+<template id="card-button">
+  <button type="button" class="ul-card"><span class="ul-k" data-ref="corner"></span><span class="ul-mid"><span class="ul-v" data-ref="value"></span></span><span class="ul-s" data-ref="shape"></span></button>
+</template>
+
+<template id="hand"><div class="ul-hand"></div></template>
+
+<!-- My hand and my tile: the ring when it is my move, and how many cards I hold as the biggest number. -->
+<template id="me">
+  <div class="ul-me">
+    <span data-ref="hand"></span>
+    <div class="ul-tile" data-ref="tile">
+      <div class="ul-tile-label" data-ref="label"></div>
+      <span data-ref="avatar"></span>
+      <span class="ul-mycount" data-ref="count"></span>
+    </div>
+  </div>
+</template>
+
+<!-- The colour picker after a wild card or a +4. -->
+<template id="picker">
+  <div class="ul-pick" data-ref="pick">
+    <div class="ul-pick-box">
+      <div class="ul-pick-title" data-ref="title" data-i18n="ul.pickColor"></div>
+      <div class="ul-pick-grid" data-ref="grid"></div>
+      <button type="button" class="secondary ul-cancel" data-ref="cancel" data-i18n="ul.cancel"></button>
+    </div>
+  </div>
+</template>
+<template id="swatch"><button type="button" class="ul-sw"></button></template>

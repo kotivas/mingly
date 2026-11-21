@@ -125,7 +125,7 @@ Tic-tac-toe stays registered and is the reference for new games.
 
 ## Client
 
-`public/app.js` is the shell with three tabs behind a floating tab bar: Profile (shown when the app is
+`web/src/screens/shell.js` is the shell with three tabs behind a floating tab bar: Profile (shown when the app is
 opened outside a group; lists the user's groups, best rating first, and opens a group's room on tap),
 Group (shown after entering through a group or picking one; lobby, match, group ranking) and Settings
 (theme and language). The lobby marks each player with the Telegram chat tag or admin title
@@ -133,13 +133,41 @@ Group (shown after entering through a group or picking one; lobby, match, group 
 indicator, countdown (corrected by `serverTime`), resign with confirmation, spectator mode, and a result
 screen with the rating change that stays until the player presses "Back to lobby".
 
-- Themes: one fixed light and one fixed dark theme (tokens in `public/app.css`); Telegram's theme
+- Themes: one fixed light and one fixed dark theme (tokens in `web/src/styles/tokens.css`); Telegram's theme
   parameters are not used. The default follows the system setting; the choice is stored locally.
-- Languages: Russian and English, strings in `public/i18n.js`.
-- Icons: Lucide, inlined in `public/icons.js`.
-- Haptics: `public/haptics.js` wraps `Telegram.WebApp.HapticFeedback`; every call is optional.
-- Each game adds `public/games/<id>.js` exporting `render(host, { view, canAct, send, name })`
-  and registers it in the `GAMES` map in `app.js`. Game text goes through `t()` from `i18n.js`.
+- Languages: Russian and English, strings in `web/src/locales/`.
+- Icons: Lucide, inlined in `web/src/lib/icons.js`.
+- Haptics: `web/src/lib/haptics.js` wraps `Telegram.WebApp.HapticFeedback`; every call is optional.
+- Each game adds `web/src/games/<id>/<id>.js`, `<id>.html` (its templates) and `<id>.css`, exporting `render(host, { view, canAct, send, name })`
+  and registers it in `web/src/games/index.js`. Game text goes through `t()` from `lib/i18n.js`.
+
+Step-by-step guide for a new game: `docs/adding-a-game.md`.
+
+### Game availability and the test group
+
+Every game manifest has `availability`:
+
+- `public` — offered in every group's vote;
+- `test` — offered only in the test group, to try a game before release;
+- `disabled` — offered nowhere (matches of it that are already running still finish).
+
+The test group is set in `.env` by its Telegram chat id: `TEST_GROUP_ID=-1001234567890`. The test group
+votes on the `public` and `test` games; every other group on `public` ones only. At least one game must
+be `public`, or the server refuses to start. Changing `availability` or `TEST_GROUP_ID` needs a restart.
+
+### Client structure (`web/`, Vite, vanilla JS)
+
+- `index.html`, `src/main.js` — entry; `src/app.js` — start-up and language change.
+- `src/templates/*.html` — all markup, imported with `?raw`. Templates use `data-ref` (elements to fill),
+  `data-i18n` / `data-i18n-label` (static text) and `data-icon`. JS fills dynamic text with `textContent` only.
+- `src/screens/` — logic per screen (shell, profile, settings, lobby, vote, match); `src/room.js` — the open
+  group and which screen shows; `src/socket.js` — WebSocket; `src/state.js` — shared state.
+- `src/lib/` — template helpers (`dom.js`), reusable pieces (`components.js`), i18n, theme, haptics, API calls.
+- `src/styles/` — tokens, base, `components/`, `screens/`; `main.css` lists them in cascade order.
+- `web/public/` — static files copied as they are (game icons, banners).
+
+Development: `npm run dev` (server, :3000) and `npm run dev:web` (Vite, :5173, proxies `/api`, `/health`, `/ws`).
+Production: `npm run build` compiles the server to `dist/` and the client to `dist/public/`, which Fastify serves.
 
 ## Setup
 
@@ -185,6 +213,6 @@ TEST_DATABASE_URL=postgres://postgres@localhost:5432/postgres npm test
 - `src/match` — match runner and seeded RNG
 - `src/server` — Fastify app: HTTP API, WebSocket endpoint, static Mini App
 - `src/telegram` — chat membership lookup
-- `public` — Mini App client (`app.js` shell, `games/` per-game renderers)
+- `web` — Mini App client (Vite; see Client structure)
 - `migrations` — SQL migrations
 - `deploy` — systemd unit, Caddy config, deploy and backup scripts; `.github/workflows` — CI and deploy

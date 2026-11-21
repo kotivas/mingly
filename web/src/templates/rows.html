@@ -1,0 +1,49 @@
+<!-- Rows of the lists. The avatar placeholder is replaced by lib/components.js avatar(). -->
+
+<!-- Profile: one of the user's groups. -->
+<template id="group-row">
+  <li>
+    <span data-ref="avatar"></span>
+    <div class="row-main">
+      <div class="row-title" data-ref="title"></div>
+      <div class="row-sub" data-ref="sub"></div>
+    </div>
+    <div class="row-end score" data-ref="end"></div>
+    <i data-icon="chevron-right" data-size="18"></i>
+  </li>
+</template>
+
+<!-- Room: a player of the lobby. -->
+<template id="player-row">
+  <li>
+    <span data-ref="avatar"></span>
+    <div class="row-main">
+      <div class="row-title" data-ref="title"></div>
+    </div>
+    <div class="row-end" data-ref="end"></div>
+  </li>
+</template>
+
+<!-- Room: a place in the group ranking. -->
+<template id="leader-row">
+  <li>
+    <span class="rank" data-ref="rank"></span>
+    <span data-ref="avatar"></span>
+    <div class="row-main">
+      <div class="row-title" data-ref="title"></div>
+      <div class="row-sub" data-ref="sub"></div>
+    </div>
+    <div class="row-end score" data-ref="end"></div>
+  </li>
+</template>
+
+<!-- Vote: a game. The icon is a picture file per game: games/icons/<game id>.png -->
+<template id="game-row">
+  <li>
+    <span class="game-icon"><img alt="" data-ref="img" /></span>
+    <div class="row-main">
+      <div class="row-title" data-ref="title"></div>
+      <div class="row-sub" data-ref="sub"></div>
+    </div>
+  </li>
+</template>

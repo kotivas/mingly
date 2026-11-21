@@ -7,27 +7,45 @@
 // - The player with the lowest trump leads the first bout (seat 0 if nobody holds a trump).
 // - A bout: the attacker leads one card or several of the same rank, the player to his left
 //   defends. The defender beats each open card, in any order, with a higher card of the same suit
-//   or with any trump (a trump only with a higher trump). Other players may throw in cards of
-//   ranks already on the table, again one or several at a time.
+//   or with any trump (a trump only with a higher trump).
+// - Every other player may throw in cards of ranks already on the table at any moment, also
+//   while the defender is still answering, one or several at a time. Nobody has to wait for a turn.
 // - At most 6 cards per bout (5 in the very first bout) and never more than the defender held
 //   when the bout began. Beaten bout: cards are discarded and the defender attacks next. The
-//   defender may instead take; then the attackers throw in more cards, the defender picks up
+//   defender may instead take; then the attackers add more cards, the defender picks up
 //   everything and the next player attacks.
 // - After a bout hands are refilled to 6 (attackers first, defender last). Once the deck is
 //   empty a player with no cards leaves the game; simultaneous exits share a place.
 //
-// Simplifications (so that exactly one player acts at a time):
-// - No "переводной" transfers.
-// - Throwing in is turn by turn, not at any moment: after the cards are beaten the right to add
-//   cards goes round the attackers starting with the one who led, and each plays or passes.
-// - A player who has no legal throw-in is skipped automatically instead of having to pass.
-// - A player who surrenders or times out MAX_IDLE_TURNS times in a row leaves; his cards are
+// How simultaneous play is organised
+// - Only the leader acts while the table is empty. Afterwards every attacker who still holds
+//   cards, has not passed and sees room on the table is active, plus the defender while a card
+//   is open. `getTurn.active` lists all of them, also those without a matching card, so that it
+//   does not tell who holds which ranks.
+// - "Pass" means "I add nothing more". It lasts until the set of ranks on the table changes (a
+//   new rank appears when the defender beats with it) or the defender takes. The bout closes
+//   when everything is beaten (or the defender has taken) and nobody who could still add a card
+//   is left, or at once when the table is full or the defender has no cards.
+// - One deadline for the whole match, kept in the state: TURN_TIMEOUT_MS for the leader and for a
+//   defender with open cards, the shorter THROW_WINDOW_MS while the attackers are adding cards.
+//   Passing does not move it.
+// - A timeout resolves everybody who is overdue in one go: attackers pass, the defender takes, a
+//   leader plays his weakest card. Only the leader and the defender count towards
+//   MAX_IDLE_TURNS: an attacker who does not want to throw in is not punished.
+// - A player who surrenders or idles MAX_IDLE_TURNS times in a row leaves; his cards are
 //   discarded. If he was the attacker or defender, the bout is cancelled (table discarded) and
 //   the next player clockwise attacks.
+//
+// Simplification: no "переводной" transfers.
 
 import type { GameContext, GameModule, PlayerId } from '../plugin.js';
 
+/** Time for the leader and for a defender who has open cards. */
 export const TURN_TIMEOUT_MS = 30_000;
+/** Time the attackers get to add cards once everything is beaten or the defender has taken. */
+export const THROW_WINDOW_MS = 10_000;
+/** `onTimeout` ignores calls that arrive more than this long before the deadline (see there). */
+const TIMEOUT_SLACK_MS = 1_000;
 export const MAX_IDLE_TURNS = 2;
 export const HAND_SIZE = 6;
 export const BOUT_LIMIT = 6;
@@ -39,7 +57,7 @@ const RANKS = 9; // 6, 7, 8, 9, 10, J, Q, K, A
 export const suitOf = (card: number): number => Math.floor(card / RANKS);
 export const rankOf = (card: number): number => card % RANKS;
 
-export type Phase = 'attack' | 'defend' | 'throw' | 'finished';
+export type Phase = 'lead' | 'fight' | 'finished';
 export type SeatStatus = 'in' | 'out' | 'left';
 export type BoutEnd = 'beaten' | 'taken' | 'cancelled';
 
@@ -67,11 +85,11 @@ export interface State {
   bout: number; // 1-based
   attacker: number; // the player who leads this bout
   defender: number;
-  thrower: number; // the attacker whose turn it is (attack / throw phases)
-  passed: boolean[]; // who is done adding cards in the current round
+  passed: boolean[]; // attackers who have said they add nothing more (see the header)
+  taking: boolean; // the defender has given up and the attackers are adding cards
   cap: number; // most cards that may lie on the table in this bout
   table: Pair[];
-  phase: Phase;
+  phase: Phase; // lead: the table is empty and the leader acts; fight: everybody acts
   previous: PreviousBout | null;
   deadline: number | null;
 }
@@ -97,6 +115,8 @@ export interface SeatView {
   count: number;
   status: SeatStatus;
   place: number | null;
+  /** An attacker who has said he adds nothing more. */
+  passed: boolean;
 }
 
 export interface View {
@@ -104,7 +124,7 @@ export interface View {
   you: PlayerId | null;
   seats: SeatView[];
   hand: number[] | null;
-  /** What the viewer may do right now (null when it is not his move). */
+  /** What the viewer may do right now (null when he is not among the active players). */
   moves: Moves | null;
   table: Pair[];
   trump: number;
@@ -113,7 +133,8 @@ export interface View {
   discardCount: number;
   attacker: PlayerId | null;
   defender: PlayerId | null;
-  turn: PlayerId | null;
+  /** Everybody who may act right now; the same list for every viewer. */
+  active: PlayerId[];
   /** The defender has given up and the attackers are adding cards. */
   taking: boolean;
   bout: number;
@@ -175,7 +196,7 @@ function at<T>(items: readonly T[], i: number): T {
 const handOf = (s: State, seat: number): number[] => at(s.hands, seat);
 const idOf = (s: State, seat: number): PlayerId => at(s.players, seat);
 
-function activeSeats(s: State): number[] {
+function playingSeats(s: State): number[] {
   return s.players.map((_, i) => i).filter((i) => s.status[i] === 'in');
 }
 
@@ -189,23 +210,47 @@ function nextIn(s: State, from: number): number {
   return -1;
 }
 
-/** Who has to act now (only meaningful while the match is on). */
-function actor(s: State): number {
-  return s.phase === 'defend' ? s.defender : s.thrower;
+/** Seats that may attack in this bout, clockwise from the leader. */
+function attackersFrom(s: State): number[] {
+  const n = s.players.length;
+  const list: number[] = [];
+  for (let k = 0; k < n; k++) {
+    const i = (s.attacker + k) % n;
+    if (i !== s.defender && s.status[i] === 'in') list.push(i);
+  }
+  return list;
 }
 
-/** First attacker from `start` (inclusive, clockwise) who can and still wants to add a card. */
-function pickThrower(s: State, start: number): number {
-  const n = s.players.length;
-  for (let k = 0; k < n; k++) {
-    const i = (start + k) % n;
-    if (i === s.defender || s.status[i] !== 'in' || s.passed[i]) continue;
-    if (handOf(s, i).length === 0) continue;
-    // With an empty table the attacker must lead; afterwards players without a matching card are skipped.
-    if (s.table.length > 0 && legalThrows(s, i).length === 0) continue;
-    return i;
-  }
-  return -1;
+const room = (s: State): number => Math.max(0, s.cap - s.table.length);
+
+/** An attacker who is still in the round of adding cards: he has cards, room and has not passed. */
+function mayAdd(s: State, seat: number): boolean {
+  return s.phase === 'fight' && !s.passed[seat] && handOf(s, seat).length > 0 && room(s) > 0;
+}
+
+/**
+ * Everybody who may act now. Deliberately not narrowed to attackers who hold a matching card,
+ * which would give away their hands; `settle` closes the bout without waiting for those who
+ * cannot add anything. The attackers come first and the defender last, so that a timeout lets
+ * the attackers pass before the defender takes.
+ */
+function actors(s: State): number[] {
+  if (s.phase === 'finished') return [];
+  if (s.phase === 'lead') return [s.attacker];
+  const list = attackersFrom(s).filter((i) => mayAdd(s, i));
+  if (!s.taking && openCards(s).length > 0) list.push(s.defender);
+  return list;
+}
+
+function rankMask(s: State): number {
+  let mask = 0;
+  for (const r of tableRanks(s)) mask |= 1 << r;
+  return mask;
+}
+
+/** The attackers are adding cards: everything is beaten or the defender has taken. */
+function inWindow(s: State): boolean {
+  return s.phase === 'fight' && (s.taking || openCards(s).length === 0);
 }
 
 // --- Flow (these mutate the private copy made by the caller) -----------------------------------
@@ -213,10 +258,10 @@ function pickThrower(s: State, start: number): number {
 function beginBout(s: State, attacker: number): void {
   s.attacker = attacker;
   s.defender = nextIn(s, attacker);
-  s.thrower = attacker;
   s.table = [];
   s.passed = s.players.map(() => false);
-  s.phase = 'attack';
+  s.taking = false;
+  s.phase = 'lead';
   s.cap = Math.min(s.bout === 1 ? FIRST_BOUT_LIMIT : BOUT_LIMIT, handOf(s, s.defender).length);
 }
 
@@ -251,6 +296,7 @@ function finish(s: State): void {
   for (const p of s.table) s.discard += p.d === null ? 1 : 2; // a forfeit can end the match mid-bout
   s.phase = 'finished';
   s.table = [];
+  s.taking = false;
   s.deadline = null;
 }
 
@@ -270,7 +316,7 @@ function endBout(s: State, kind: BoutEnd, from?: number): void {
   s.table = [];
   refill(s);
   markOuts(s);
-  const left = activeSeats(s);
+  const left = playingSeats(s);
   if (left.length <= 1) {
     s.durak = left[0] ?? null;
     finish(s);
@@ -284,46 +330,35 @@ function endBout(s: State, kind: BoutEnd, from?: number): void {
   beginBout(s, next);
 }
 
-function lead(s: State, seat: number, card: number): void {
-  const hand = handOf(s, seat);
-  hand.splice(hand.indexOf(card), 1);
-  s.table.push({ a: card, d: null });
-  s.phase = 'defend';
-}
-
-function afterDefense(s: State): void {
-  s.passed = s.players.map(() => false);
-  if (handOf(s, s.defender).length === 0 || s.table.length >= s.cap) {
-    endBout(s, 'beaten');
+/**
+ * Called after every change. Closes the bout when nothing more can happen: with open cards the
+ * defender is awaited; otherwise the bout closes as soon as nobody who holds a card that fits
+ * (and has not passed) is left, the table is full or the defender has no cards.
+ */
+function settle(s: State): void {
+  if (s.phase !== 'fight') return;
+  const someoneCanAdd = attackersFrom(s).some((i) => mayAdd(s, i) && legalThrows(s, i).length > 0);
+  if (s.taking) {
+    if (!someoneCanAdd) endBout(s, 'taken');
     return;
   }
-  const t = pickThrower(s, s.attacker);
-  if (t < 0) endBout(s, 'beaten');
-  else {
-    s.phase = 'attack';
-    s.thrower = t;
+  if (openCards(s).length > 0) return;
+  if (handOf(s, s.defender).length === 0 || !someoneCanAdd) endBout(s, 'beaten');
+}
+
+function lead(s: State, seat: number, cards: number[]): void {
+  const hand = handOf(s, seat);
+  for (const c of cards) {
+    hand.splice(hand.indexOf(c), 1);
+    s.table.push({ a: c, d: null });
   }
+  s.phase = 'fight';
 }
 
 function startTaking(s: State): void {
-  s.phase = 'throw';
+  s.taking = true;
   s.passed = s.players.map(() => false);
-  const t = s.table.length >= s.cap ? -1 : pickThrower(s, s.attacker);
-  if (t < 0) endBout(s, 'taken');
-  else s.thrower = t;
-}
-
-function afterThrowIn(s: State): void {
-  const t = s.table.length >= s.cap ? -1 : pickThrower(s, s.thrower);
-  if (t < 0) endBout(s, 'taken');
-  else s.thrower = t;
-}
-
-function passTurn(s: State): void {
-  s.passed[s.thrower] = true;
-  const t = pickThrower(s, s.thrower);
-  if (t >= 0) s.thrower = t;
-  else endBout(s, s.phase === 'throw' ? 'taken' : 'beaten');
+  settle(s);
 }
 
 function removeSeat(s: State, seat: number): void {
@@ -332,7 +367,7 @@ function removeSeat(s: State, seat: number): void {
   s.leaveOrder.push(seat);
   s.discard += handOf(s, seat).length;
   s.hands[seat] = [];
-  if (activeSeats(s).length <= 1) {
+  if (playingSeats(s).length <= 1) {
     finish(s);
     return;
   }
@@ -340,11 +375,7 @@ function removeSeat(s: State, seat: number): void {
     endBout(s, 'cancelled', seat);
     return;
   }
-  if ((s.phase === 'attack' || s.phase === 'throw') && seat === s.thrower) {
-    const t = pickThrower(s, s.thrower);
-    if (t >= 0) s.thrower = t;
-    else endBout(s, s.phase === 'throw' ? 'taken' : 'beaten');
-  }
+  settle(s); // an attacker who was still expected to add cards is gone
 }
 
 /** The weakest card to lead with: lowest non-trump, else lowest trump. */
@@ -353,8 +384,37 @@ function weakestCard(hand: number[], trump: number): number {
   return hand.reduce((best, c) => (key(c) < key(best) ? c : best));
 }
 
-function seal(s: State, ctx: GameContext): State {
-  s.deadline = s.phase === 'finished' ? null : ctx.now + TURN_TIMEOUT_MS;
+/**
+ * Everybody who is overdue is resolved in one go: attackers pass, the defender takes, a leader
+ * plays his weakest card. Only the leader and the defender count towards MAX_IDLE_TURNS.
+ */
+function resolveTimeouts(s: State): void {
+  const bout = s.bout;
+  for (const seat of actors(s)) {
+    // The bout moved on (it closed, or somebody was removed): the new actors are not overdue.
+    if (s.phase === 'finished' || s.bout !== bout) return;
+    if (!actors(s).includes(seat)) continue;
+    if (s.phase === 'lead' || seat === s.defender) {
+      const idle = (s.idle[seat] ?? 0) + 1;
+      s.idle[seat] = idle;
+      if (idle >= MAX_IDLE_TURNS) {
+        removeSeat(s, seat);
+        continue;
+      }
+    }
+    if (s.phase === 'lead') lead(s, seat, [weakestCard(handOf(s, seat), s.trump)]);
+    else if (seat === s.defender) startTaking(s);
+    else {
+      s.passed[seat] = true;
+      settle(s);
+    }
+  }
+}
+
+/** Sets the match deadline; `keep` leaves it where it is (a pass does not give anybody more time). */
+function seal(s: State, ctx: GameContext, keep = false): State {
+  if (s.phase === 'finished') s.deadline = null;
+  else if (!keep) s.deadline = ctx.now + (inWindow(s) ? THROW_WINDOW_MS : TURN_TIMEOUT_MS);
   return s;
 }
 
@@ -368,6 +428,7 @@ export const durak: GameModule<State, Action, View> = {
     maxPlayers: 6,
     ratingWeight: 0.7,
     turnTimeoutMs: TURN_TIMEOUT_MS,
+    availability: 'public',
     hasHiddenInfo: true,
   },
 
@@ -411,11 +472,11 @@ export const durak: GameModule<State, Action, View> = {
       bout: 1,
       attacker: first,
       defender: 0,
-      thrower: first,
       passed: seating.map(() => false),
+      taking: false,
       cap: 0,
       table: [],
-      phase: 'attack',
+      phase: 'lead',
       previous: null,
       deadline: null,
     };
@@ -442,68 +503,76 @@ export const durak: GameModule<State, Action, View> = {
   applyAction(state, playerId, action, ctx) {
     if (state.phase === 'finished') return { ok: false, error: 'match_finished' };
     const seat = state.players.indexOf(playerId);
-    if (seat < 0 || seat !== actor(state)) return { ok: false, error: 'not_your_turn' };
+    if (seat < 0) return { ok: false, error: 'not_your_turn' };
+    if (!actors(state).includes(seat)) {
+      // Two attackers can fill the table at the same moment: tell the slower one why, not "not your turn".
+      const outOfRoom =
+        action.type === 'attack' && state.phase === 'fight' && seat !== state.defender && state.status[seat] === 'in' && !state.passed[seat] && room(state) === 0;
+      return { ok: false, error: outOfRoom ? 'table_full' : 'not_your_turn' };
+    }
 
     const s = structuredClone(state);
+    const defending = seat === s.defender;
     if (action.type === 'take') {
-      if (s.phase !== 'defend') return { ok: false, error: 'wrong_phase' };
+      if (!defending) return { ok: false, error: 'wrong_phase' };
       startTaking(s);
-    } else if (action.type === 'pass') {
-      if (s.phase === 'defend') return { ok: false, error: 'wrong_phase' };
-      if (s.table.length === 0) return { ok: false, error: 'must_attack' };
-      passTurn(s);
     } else if (action.type === 'defend') {
-      if (s.phase !== 'defend') return { ok: false, error: 'wrong_phase' };
+      if (!defending) return { ok: false, error: 'wrong_phase' };
       const open = s.table[action.target];
       if (!open || open.d !== null) return { ok: false, error: 'bad_target' };
       const hand = handOf(s, seat);
       const held = hand.indexOf(action.card);
       if (held < 0) return { ok: false, error: 'not_in_hand' };
       if (!beats(open.a, action.card, s.trump)) return { ok: false, error: 'cannot_beat' };
+      const before = rankMask(s);
       hand.splice(held, 1);
       open.d = action.card;
-      if (openCards(s).length === 0) afterDefense(s);
+      // A new rank on the table gives the attackers something new to add: earlier passes lapse.
+      if (rankMask(s) !== before) s.passed = s.players.map(() => false);
+      settle(s);
+    } else if (action.type === 'pass') {
+      if (defending) return { ok: false, error: 'wrong_phase' };
+      if (s.phase === 'lead') return { ok: false, error: 'must_attack' };
+      s.passed[seat] = true;
+      settle(s);
     } else {
-      if (s.phase === 'defend') return { ok: false, error: 'wrong_phase' };
+      if (defending) return { ok: false, error: 'wrong_phase' };
       const hand = handOf(s, seat);
       const cards = action.cards;
       if (cards.some((c) => !hand.includes(c))) return { ok: false, error: 'not_in_hand' };
       if (s.table.length + cards.length > s.cap) return { ok: false, error: 'table_full' };
-      if (s.table.length === 0) {
+      if (s.phase === 'lead') {
         // A lead is one card or several of one rank.
         if (cards.some((c) => rankOf(c) !== rankOf(cards[0] ?? 0))) return { ok: false, error: 'mixed_ranks' };
+        lead(s, seat, cards);
       } else {
         const ranks = tableRanks(s);
         if (cards.some((c) => !ranks.has(rankOf(c)))) return { ok: false, error: 'rank_not_on_table' };
+        for (const c of cards) {
+          hand.splice(hand.indexOf(c), 1);
+          s.table.push({ a: c, d: null });
+        }
+        settle(s);
       }
-      for (const c of cards) {
-        hand.splice(hand.indexOf(c), 1);
-        s.table.push({ a: c, d: null });
-      }
-      if (s.phase === 'attack') s.phase = 'defend';
-      else afterThrowIn(s);
     }
     s.idle[seat] = 0;
-    return { ok: true, state: seal(s, ctx) };
+    // A pass changes nothing the others are waiting for, so it does not restart the clock.
+    const keep = action.type === 'pass' && s.phase === 'fight' && s.bout === state.bout;
+    return { ok: true, state: seal(s, ctx, keep) };
   },
 
   onTimeout(state, playerId, ctx) {
     if (state.phase === 'finished') return state;
+    // The runner calls this once for every active player with the result of the previous call.
+    // The first call resolves everybody who is overdue and sets a fresh deadline, so the later
+    // calls of the same round find the deadline in the future and leave the state alone;
+    // otherwise they would hit the players of the next bout. A little slack covers a timer that
+    // fires a moment before its deadline.
+    if (state.deadline !== null && state.deadline - ctx.now > TIMEOUT_SLACK_MS) return state;
     const seat = state.players.indexOf(playerId);
-    if (seat < 0 || seat !== actor(state)) return state;
-
+    if (seat < 0 || !actors(state).includes(seat)) return state;
     const s = structuredClone(state);
-    const idle = (s.idle[seat] ?? 0) + 1;
-    s.idle[seat] = idle;
-    if (idle >= MAX_IDLE_TURNS) {
-      removeSeat(s, seat);
-    } else if (s.phase === 'defend') {
-      startTaking(s);
-    } else if (s.table.length === 0) {
-      lead(s, seat, weakestCard(handOf(s, seat), s.trump));
-    } else {
-      passTurn(s);
-    }
+    resolveTimeouts(s);
     return seal(s, ctx);
   },
 
@@ -518,7 +587,7 @@ export const durak: GameModule<State, Action, View> = {
 
   getTurn(state) {
     if (state.phase === 'finished') return { active: [], deadline: null };
-    return { active: [idOf(state, actor(state))], deadline: state.deadline };
+    return { active: actors(state).map((i) => idOf(state, i)), deadline: state.deadline };
   },
 
   getView(state, viewer) {
@@ -528,23 +597,30 @@ export const durak: GameModule<State, Action, View> = {
     const id = (i: number): PlayerId => idOf(s, i);
 
     let moves: View['moves'] = null;
-    if (live && seat >= 0 && seat === actor(s)) {
-      moves =
-        s.phase === 'defend'
-          ? { attack: null, defend: defenseOptions(s, seat), take: true, pass: false }
-          : {
-              attack: { cards: legalThrows(s, seat), max: s.cap - s.table.length, sameRank: s.table.length === 0 },
-              defend: [],
-              take: false,
-              pass: s.table.length > 0,
-            };
+    if (live && seat >= 0 && actors(s).includes(seat)) {
+      if (seat === s.defender) {
+        moves = { attack: null, defend: defenseOptions(s, seat), take: true, pass: false };
+      } else {
+        moves = {
+          attack: { cards: legalThrows(s, seat), max: room(s), sameRank: s.phase === 'lead' },
+          defend: [],
+          take: false,
+          pass: s.phase === 'fight',
+        };
+      }
     }
 
     const prev = s.previous;
     return {
       phase: s.phase,
       you: seat >= 0 ? id(seat) : null,
-      seats: s.players.map((p, i) => ({ id: p, count: handOf(s, i).length, status: at(s.status, i), place: at(s.place, i) })),
+      seats: s.players.map((p, i) => ({
+        id: p,
+        count: handOf(s, i).length,
+        status: at(s.status, i),
+        place: at(s.place, i),
+        passed: s.phase === 'fight' && at(s.passed, i),
+      })),
       hand: seat >= 0 ? handOf(s, seat).slice() : null,
       moves,
       table: s.table.map((p) => ({ a: p.a, d: p.d })),
@@ -554,8 +630,8 @@ export const durak: GameModule<State, Action, View> = {
       discardCount: s.discard,
       attacker: live ? id(s.attacker) : null,
       defender: live ? id(s.defender) : null,
-      turn: live ? id(actor(s)) : null,
-      taking: s.phase === 'throw',
+      active: actors(s).map(id),
+      taking: s.taking,
       bout: s.bout,
       durak: s.durak !== null ? id(s.durak) : null,
       previous: prev
@@ -579,7 +655,7 @@ export const durak: GameModule<State, Action, View> = {
       }
     });
     // Whoever is still in the game (the durak, or the winner by forfeit) is behind them...
-    const remaining = activeSeats(s);
+    const remaining = playingSeats(s);
     for (const i of remaining) {
       placements.push({ playerId: idOf(s, i), place: count + 1 });
     }

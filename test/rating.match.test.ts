@@ -45,7 +45,7 @@ describe.skipIf(!TEST_DATABASE_URL)('rating after matches (postgres)', () => {
       auth,
       hub,
       matches: runner,
-      publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
+      publicDir: fileURLToPath(new URL('./fixtures/public/', import.meta.url)),
     });
     await app.listen({ port: 0, host: '127.0.0.1' });
     base = `127.0.0.1:${(app.server.address() as AddressInfo).port}`;

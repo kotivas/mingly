@@ -265,6 +265,24 @@ describe.skipIf(!TEST_DATABASE_URL)('AuthService (postgres)', () => {
     expect((await auth.authorizeSocket(token)).user).toMatchObject({ isAdmin: false });
   });
 
+  it('marks the socket of the test group, and only that one', async () => {
+    const { token } = await auth.authenticate(init());
+    expect((await auth.authorizeSocket(token)).testGroup).toBe(false);
+    const forTest = (chatId: number | null) =>
+      new AuthService({
+        pool: db.pool,
+        members,
+        botToken: TEST_BOT_TOKEN,
+        sessionSecret: SECRET,
+        sessionTtlSec: 3600,
+        initDataMaxAgeSec: 86_400,
+        nowSec: () => NOW,
+        testGroupChatId: chatId,
+      });
+    expect((await forTest(CHAT_ID).authorizeSocket(token)).testGroup).toBe(true);
+    expect((await forTest(CHAT_ID + 1).authorizeSocket(token)).testGroup).toBe(false);
+  });
+
   it('serves the profile for a valid session and rejects forged or unknown ones', async () => {
     const { token } = await auth.authenticate(init());
     const claims = auth.verifyToken(token);

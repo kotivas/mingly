@@ -1,0 +1,12 @@
+<!-- Tic-tac-toe. The board is four siblings: the turn line, the clock, the grid and a note. -->
+<template id="board">
+  <div class="ttt-turn" data-ref="turn"></div>
+  <div class="ttt-clock" data-ref="clock"></div>
+  <div class="ttt-grid" data-ref="grid"></div>
+  <div class="muted small center" data-ref="note"></div>
+</template>
+
+<template id="cell"><button type="button" class="ttt-cell"></button></template>
+
+<!-- The bar of the clock; CSS custom properties set its timing. -->
+<template id="clock-fill"><span></span></template>

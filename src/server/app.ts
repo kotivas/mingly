@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import type { GroupPhotos } from '../telegram/photos.js';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
@@ -107,6 +108,9 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     ...deps.socket,
   });
 
-  await app.register(fastifyStatic, { root: deps.publicDir });
+  // The built client (`npm run build:web`). In development Vite serves it and proxies /api, /ws and
+  // /health here, so a missing folder is not an error.
+  if (existsSync(deps.publicDir)) await app.register(fastifyStatic, { root: deps.publicDir });
+  else app.log.warn(`Client not built: ${deps.publicDir} does not exist (run "npm run build:web")`);
   return app;
 }

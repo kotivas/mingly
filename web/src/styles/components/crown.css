@@ -1,0 +1,39 @@
+/* Leader crown: pinned to the avatar corner, outside its clipped circle. */
+.av-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.crown {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: inline-flex;
+  pointer-events: none;
+}
+
+/* A solid shape with a thin ring in the page color, so it stays crisp on any photo. */
+.crown .icon {
+  width: 18px;
+  height: 18px;
+  fill: #f6b800;
+  stroke: var(--ground);
+  stroke-width: 2.4;
+  paint-order: stroke fill;
+}
+
+.crown .icon circle {
+  fill: #c98a00;
+  stroke: none;
+}
+
+.av-wrap.sm .crown {
+  top: -6px;
+  right: -6px;
+}
+
+.av-wrap.sm .crown .icon {
+  width: 16px;
+  height: 16px;
+}

@@ -65,7 +65,7 @@ describe.skipIf(!TEST_DATABASE_URL)('playing a match over WebSocket (postgres)',
       auth,
       hub,
       matches: runner,
-      publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
+      publicDir: fileURLToPath(new URL('./fixtures/public/', import.meta.url)),
     });
     await app.listen({ port: 0, host: '127.0.0.1' });
     url = `ws://127.0.0.1:${(app.server.address() as AddressInfo).port}/ws`;
@@ -226,7 +226,7 @@ describe.skipIf(!TEST_DATABASE_URL)('playing a match over WebSocket (postgres)',
     const runner = new MatchRunner({ pool: db.pool, hub, games, gameId: 'tictactoe', log: { error: () => undefined, warn: () => undefined } });
     app = await buildServer({
       auth, hub, matches: runner,
-      publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
+      publicDir: fileURLToPath(new URL('./fixtures/public/', import.meta.url)),
       socket: { maxMessagesPerSec: 5 },
     });
     await app.listen({ port: 0, host: '127.0.0.1' });

@@ -1,0 +1,123 @@
+/* End screen (win, loss, draw) ------------------------------------------------------------ */
+
+/* Dark in both themes: it sits over the frozen table and is read like a lock screen. */
+.end {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(24px + var(--safe-top)) 24px calc(24px + var(--safe-bottom));
+  background: rgba(0, 0, 0, 0.72);
+  color: #ffffff;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: end-fade 0.35s ease-out;
+}
+
+.end-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: min(100%, 360px);
+  text-align: center;
+  animation: end-rise 0.5s var(--spring);
+}
+
+.end-title {
+  font-size: 40px;
+  line-height: 46px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.end-rating {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 12px;
+}
+
+.end-figure {
+  font-size: 88px;
+  line-height: 88px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.end-delta {
+  font-size: 30px;
+  line-height: 34px;
+  font-weight: 700;
+  color: #30d158;
+  font-variant-numeric: tabular-nums;
+}
+
+.end-delta.down {
+  color: #ff453a;
+}
+
+.end-card button {
+  width: auto;
+  min-width: 200px;
+  margin-top: 10px;
+}
+
+/* Tint of the title by outcome; a spectator's or aborted message stays white. */
+.end.lose .end-title {
+  color: #ff6961;
+}
+
+.end.draw .end-title {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.end-delta.zero {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+/* Closing: the dim fades out and the card sinks a little. */
+.end.leaving {
+  pointer-events: none;
+  animation: end-out 0.28s ease-in forwards;
+}
+
+.end.leaving .end-card {
+  animation: end-card-out 0.28s ease-in forwards;
+}
+
+@keyframes end-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes end-card-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+}
+
+@keyframes end-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes end-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .end,
+  .end-card {
+    animation: none;
+  }
+}

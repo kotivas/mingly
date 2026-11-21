@@ -1,0 +1,74 @@
+/* Tic-tac-toe: the turn line and its clock */
+
+.ttt-turn {
+  margin-bottom: 14px;
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.ttt-turn.mine {
+  color: var(--accent-text);
+}
+
+.ttt-clock {
+  height: 4px;
+  max-width: 360px;
+  margin: 0 auto 14px;
+  border-radius: 2px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.ttt-clock > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left;
+  animation: ttt-clock var(--ring-ms) linear var(--ring-delay) forwards;
+}
+
+@keyframes ttt-clock {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.tag {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+/* Tic-tac-toe */
+
+.ttt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-width: 360px;
+  margin: 0 auto;
+}
+
+.ttt-cell {
+  width: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  font-size: 44px;
+  line-height: 1;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.ttt-cell:disabled {
+  opacity: 1;
+}
+
+.ttt-cell.win {
+  background: var(--accent);
+  color: var(--on-accent);
+}

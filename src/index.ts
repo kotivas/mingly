@@ -7,6 +7,7 @@ import { runMigrations } from './db/migrate.js';
 import { createPool } from './db/pool.js';
 import { applyMatchRating } from './db/rating.js';
 import { createDefaultRegistry } from './games/index.js';
+import type { AnyGameModule } from './games/plugin.js';
 import { LobbyHub } from './lobby/hub.js';
 import type { GameOption } from './lobby/room.js';
 import { createGroupPhotos } from './telegram/photos.js';
@@ -37,20 +38,28 @@ const auth = new AuthService({
   sessionSecret: config.sessionSecret,
   sessionTtlSec: config.sessionTtlSec,
   initDataMaxAgeSec: config.initDataMaxAgeSec,
+  testGroupChatId: config.testGroupChatId,
   onError: (err) => console.error('Membership check failed', err),
 });
 
-// Every registered game is offered in the room's vote. A game that is the only one fitting the
-// ready players starts at once; the runner starts the game the room picked.
+// A group's vote offers the games its availability allows: `public` ones everywhere, `test` ones in the
+// test group only, `disabled` ones nowhere. A game that is the only one fitting the ready players starts
+// at once; the runner starts the game the room picked.
 const games = createDefaultRegistry();
-const gameOptions: GameOption[] = games.list().map(({ manifest }) => ({
+const toOption = ({ manifest }: AnyGameModule): GameOption => ({
   id: manifest.id,
   title: manifest.title,
   min: manifest.minPlayers,
   max: manifest.maxPlayers,
-}));
+});
+const gameOptions = games.listAvailable(false).map(toOption);
+const testGameOptions = games.listAvailable(true).map(toOption);
+if (gameOptions.length === 0) throw new Error("No game has availability 'public'; groups would have nothing to play");
+if (config.testGroupChatId !== null) {
+  console.log(`Test group ${config.testGroupChatId}: ${testGameOptions.map((o) => o.id).join(', ')}`);
+}
 
-const hub = new LobbyHub({ games: gameOptions });
+const hub = new LobbyHub({ games: gameOptions, testGames: testGameOptions });
 // A voted game is shown for a moment before its match begins (the clients play the reveal).
 const runner = new MatchRunner({ pool, hub, games, rate: applyMatchRating, startDelayMs: 2200 });
 
@@ -66,7 +75,7 @@ const app = await buildServer({
   hub,
   matches: runner,
   groupPhotos: createGroupPhotos({ pool, api, botToken: config.botToken, log: (message) => console.warn(message) }),
-  publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
+  publicDir: fileURLToPath(new URL('../dist/public/', import.meta.url)),
   logger: true,
 });
 await app.listen({ port: config.port, host: config.host });

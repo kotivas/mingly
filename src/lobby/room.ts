@@ -107,7 +107,7 @@ export class Room {
   private readonly presence = new Map<number, Presence>();
   private seq = 0;
 
-  private readonly options: GameOption[];
+  private options: GameOption[];
   private readonly fixed: GameLimits | null;
   private readonly random: () => number;
   private readonly voteMs: number;
@@ -127,6 +127,16 @@ export class Room {
     }
     this.random = opts.random ?? Math.random;
     this.voteMs = opts.voteMs ?? DEFAULT_VOTE_MS;
+  }
+
+  /** True when the room was given the test group's games. */
+  testGroup = false;
+
+  /** Replace the games of the vote; ignored while a vote is running, so it cannot change under the players. */
+  useGames(config: GameLimits | readonly GameOption[], testGroup: boolean): void {
+    this.testGroup = testGroup;
+    if (this.phase === 'voting' || !Array.isArray(config)) return;
+    this.options = [...config];
   }
 
   get isEmpty(): boolean {

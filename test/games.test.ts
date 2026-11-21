@@ -29,7 +29,7 @@ function play(cells: number[], seed = 1) {
 
 describe('GameRegistry', () => {
   const manifest = (over: Partial<AnyGameModule['manifest']> = {}) =>
-    ({ manifest: { id: 'g', title: 'G', minPlayers: 2, maxPlayers: 4, ratingWeight: 1, turnTimeoutMs: null, hasHiddenInfo: false, ...over } }) as AnyGameModule;
+    ({ manifest: { id: 'g', title: 'G', minPlayers: 2, maxPlayers: 4, ratingWeight: 1, turnTimeoutMs: null, hasHiddenInfo: false, availability: 'public', ...over } }) as AnyGameModule;
 
   it('registers, finds and requires games', () => {
     const r = new GameRegistry();

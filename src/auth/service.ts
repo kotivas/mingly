@@ -71,6 +71,8 @@ export interface Hub {
 
 export interface SocketIdentity {
   groupId: number;
+  /** True for the test group (TEST_GROUP_ID): it is offered the games that are in testing. */
+  testGroup: boolean;
   user: LobbyUser;
 }
 
@@ -91,6 +93,8 @@ export interface AuthDeps {
   /** Override the clock (unix seconds), for tests. */
   nowSec?: () => number;
   onError?: (err: unknown) => void;
+  /** Telegram chat id of the test group, if any. */
+  testGroupChatId?: number | null;
 }
 
 const PUBLIC_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -234,6 +238,7 @@ export class AuthService {
 
     return {
       groupId: rows.group.id,
+      testGroup: d.testGroupChatId != null && rows.group.telegramChatId === d.testGroupChatId,
       user: {
         userId: rows.user.id,
         firstName: rows.user.firstName,

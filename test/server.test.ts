@@ -40,7 +40,7 @@ describe.skipIf(!TEST_DATABASE_URL)('HTTP API (postgres)', () => {
     app = await buildServer({
       auth,
       hub: new LobbyHub({ limits: { min: 2, max: 2 } }),
-      publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
+      publicDir: fileURLToPath(new URL('./fixtures/public/', import.meta.url)),
     });
     const { group } = await upsertGroup(db.pool, {
       telegramChatId: CHAT_ID,
@@ -93,7 +93,7 @@ describe.skipIf(!TEST_DATABASE_URL)('HTTP API (postgres)', () => {
       auth: new AuthService({ pool: db.pool, members, botToken: TEST_BOT_TOKEN, sessionSecret: 'k'.repeat(40), sessionTtlSec: 60, initDataMaxAgeSec: 60 }),
       hub: new LobbyHub({ limits: { min: 2, max: 2 } }),
       groupPhotos: { get: async (id) => (id === publicId ? { type: 'image/jpeg', data: photo } : null) },
-      publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
+      publicDir: fileURLToPath(new URL('./fixtures/public/', import.meta.url)),
     });
     const ok = await withPhotos.inject({ method: 'GET', url: `/api/group-photo/${publicId}` });
     expect(ok.statusCode).toBe(200);

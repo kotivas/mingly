@@ -288,6 +288,7 @@ export const blackjack: GameModule<State, Action, View> = {
     // Short and luck-heavy, so a match moves ratings less than a duel of skill.
     ratingWeight: 0.4,
     turnTimeoutMs: TURN_TIMEOUT_MS,
+    availability: 'public',
     hasHiddenInfo: true,
   },
 

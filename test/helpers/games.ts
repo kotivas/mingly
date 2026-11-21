@@ -41,6 +41,7 @@ export const numberDuel: GameModule<DuelState, DuelAction, DuelView> = {
     ratingWeight: 1,
     turnTimeoutMs: NUMBER_DUEL_TIMEOUT_MS,
     hasHiddenInfo: true,
+    availability: 'public',
   },
 
   init(players, ctx) {

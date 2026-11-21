@@ -133,7 +133,7 @@ export async function registerLobbySocket(
           if (!isOpen()) return; // closed while we were waiting
           clearTimeout(helloTimer);
 
-          const res = opts.hub.connect(authorized.groupId, authorized.user, conn);
+          const res = opts.hub.connect(authorized.groupId, authorized.user, conn, { testGroup: authorized.testGroup });
           if (!res.ok) {
             sendJson({ type: 'error', code: res.code });
             socket.close(WS_CLOSE.rateLimited, res.code);

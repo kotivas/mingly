@@ -1,0 +1,29 @@
+<!-- Room, lobby phase: the group header, your own row, the players and the group ranking. -->
+<div class="screen" data-ref="screen">
+  <header class="head" data-ref="head">
+    <span data-ref="headAvatar"></span>
+    <div>
+      <h1 data-ref="title"></h1>
+      <p class="muted" data-ref="sub"></p>
+    </div>
+  </header>
+  <section class="group me-row">
+    <div class="me-left">
+      <span data-ref="meAvatar"></span>
+      <div class="me-who">
+        <div class="me-name" data-ref="meName"></div>
+        <div class="muted small" data-ref="meUsername"></div>
+      </div>
+    </div>
+    <div class="me-right">
+      <span class="figure sm" data-ref="ratingFigure"></span>
+      <span class="muted small" data-ref="mePlace"></span>
+      <span class="muted small" data-ref="meRecord"></span>
+    </div>
+  </section>
+  <h2 class="sect" data-ref="roomTitle" data-i18n="group.room"></h2>
+  <ul class="list players" data-ref="players"></ul>
+  <p class="foot status" data-ref="status"></p>
+  <h2 class="sect" data-ref="boardTitle" data-i18n="group.leaderboard" hidden></h2>
+  <ol class="list leaders" data-ref="leaders"></ol>
+</div>

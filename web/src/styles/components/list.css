@@ -1,0 +1,129 @@
+/* Grouped lists ------------------------------------------------------ */
+
+.sect {
+  margin: 28px 0 8px 16px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--hint);
+}
+
+.group,
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.list > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+}
+
+/* Hairline between rows, inset to the text like iOS. */
+.list > li + li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 68px;
+  border-top: 0.5px solid var(--line);
+}
+
+.list.groups > li + li::before {
+  left: 80px;
+}
+
+.list.leaders > li + li::before {
+  left: 96px;
+}
+
+.list > li.offline {
+  opacity: 0.55;
+}
+
+.list > li.me {
+  background: var(--accent-tint);
+}
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-title {
+  overflow-wrap: anywhere;
+}
+
+.row-title .note {
+  margin-left: 6px;
+  font-size: 15px;
+  color: var(--hint);
+}
+
+.row-title .note.tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--fill);
+  font-size: 13px;
+  line-height: 18px;
+  vertical-align: 1px;
+}
+
+.row-title .note.tag.admin {
+  background: color-mix(in srgb, var(--ready) 16%, transparent);
+  color: var(--ready);
+  font-weight: 600;
+}
+
+.row-sub {
+  font-size: 13px;
+  color: var(--hint);
+}
+
+.row-end {
+  flex: none;
+  font-size: 15px;
+  color: var(--hint);
+}
+
+.row-end.ready {
+  color: var(--ready);
+  font-weight: 600;
+}
+
+.row-end.score {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rank {
+  flex: none;
+  width: 24px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--hint);
+  font-variant-numeric: tabular-nums;
+}
+
+li.me .rank {
+  color: var(--accent-text);
+}
+
+.foot {
+  margin: 8px 16px 0;
+  font-size: 13px;
+  color: var(--hint);
+}

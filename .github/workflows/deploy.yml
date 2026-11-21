@@ -29,6 +29,8 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Server (tsc) and client (Vite) must both build before anything is deployed.
+      - run: npm run build
 
   deploy:
     needs: test

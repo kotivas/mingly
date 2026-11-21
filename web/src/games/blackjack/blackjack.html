@@ -1,0 +1,61 @@
+<!-- Blackjack table. Each <template> is one piece of it; blackjack.js clones and fills them. -->
+
+<template id="round"><div class="muted small center"></div></template>
+<template id="players"><div class="bj-players"></div></template>
+
+<!-- Another player: avatar (with the turn ring), name, chips and stake, status. -->
+<template id="player">
+  <div class="bj-player">
+    <div class="bj-av" data-ref="face"><span data-ref="avatar"></span></div>
+    <div class="bj-name" data-ref="name"></div>
+    <div class="bj-money">
+      <span class="bj-chips" data-ref="chips"></span>
+      <span class="bj-bet" data-ref="bet"></span>
+    </div>
+    <div class="bj-status" data-ref="status"></div>
+  </div>
+</template>
+
+<template id="dealer">
+  <div class="bj-dealer">
+    <span data-ref="hand"></span>
+    <span data-ref="total"></span>
+  </div>
+</template>
+
+<!-- My tile: status, the hand value (placeholder, removed before the first deal), chips and stake. -->
+<template id="me">
+  <div class="bj-me">
+    <span data-ref="hand"></span>
+    <div class="bj-tile" data-ref="tile">
+      <div class="bj-tile-label" data-ref="status"></div>
+      <span data-ref="total"></span>
+      <div class="bj-money">
+        <span class="bj-tile-chips" data-ref="chips"></span>
+        <span class="bj-bet" data-ref="bet"></span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="actions">
+  <div class="bj-actions">
+    <button type="button" data-ref="hit" data-i18n="bj.hit"></button>
+    <button type="button" class="tint" data-ref="stand" data-i18n="bj.stand"></button>
+    <button type="button" class="tint" data-ref="double" data-i18n="bj.double"></button>
+  </div>
+</template>
+
+<template id="hand"><div class="bj-hand"></div></template>
+<template id="card"><span class="bj-card"><span class="rank" data-ref="rank"></span><span class="suit" data-ref="suit"></span></span></template>
+<template id="card-back"><span class="bj-card back"></span></template>
+<template id="card-empty"><span class="bj-card empty"></span></template>
+
+<template id="dealer-total"><span class="bj-total"></span></template>
+<template id="my-total"><span class="bj-mytotal"></span></template>
+
+<!-- The ring around the avatar (or my tile) of the player on turn. -->
+<template id="ring"><span class="bj-ring"></span></template>
+
+<template id="status-text"><span></span></template>
+<template id="delta"><span class="bj-delta"></span></template>

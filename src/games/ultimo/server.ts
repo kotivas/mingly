@@ -301,6 +301,7 @@ export const ultimo: GameModule<State, Action, View> = {
     maxPlayers: 6,
     ratingWeight: 0.7,
     turnTimeoutMs: TURN_TIMEOUT_MS,
+    availability: 'public',
     hasHiddenInfo: true,
   },
 

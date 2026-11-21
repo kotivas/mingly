@@ -1,0 +1,169 @@
+/* Game vote ------------------------------------------------------------- */
+
+/* No Ready button on this screen, only the tab bar is left to clear. */
+.screen.vote {
+  padding-bottom: calc(80px + var(--safe-bottom));
+}
+
+.vote-clock {
+  height: 4px;
+  margin: 4px 0 16px;
+  border-radius: 2px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.vote-clock > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left center;
+  animation: vote-drain var(--ring-ms, 20000ms) linear var(--ring-delay, 0ms) forwards;
+}
+
+@keyframes vote-drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* The vote is over: the chosen game lights up green, the rest fade back, and the bar fills until
+   the match starts. */
+.vote-clock.start > span {
+  background: var(--ready);
+  transform: scaleX(0);
+  animation: vote-fill var(--ring-ms, 2000ms) linear forwards;
+}
+
+@keyframes vote-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.list.games > li.chosen {
+  background: color-mix(in srgb, var(--ready) 16%, var(--surface));
+  animation: vote-chosen 0.5s ease-out;
+}
+
+.list.games > li.chosen .row-title {
+  color: var(--ready);
+  font-weight: 600;
+}
+
+.list.games > li.chosen .game-icon {
+  animation: vote-icon 0.6s var(--spring) 0.1s;
+}
+
+.list.games > li.chosen > .icon {
+  margin-left: 0;
+  color: var(--ready);
+  opacity: 1;
+  animation: vote-check 0.55s var(--spring) 0.15s backwards;
+}
+
+.list.games > li.dimmed {
+  opacity: 0.3;
+  animation: vote-dim 0.4s ease-out;
+}
+
+@keyframes vote-chosen {
+  from {
+    background-color: var(--surface);
+    box-shadow: inset 0 0 0 0 var(--ready);
+  }
+}
+
+@keyframes vote-icon {
+  40% {
+    transform: scale(1.18);
+  }
+}
+
+@keyframes vote-check {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  60% {
+    transform: scale(1.25);
+  }
+}
+
+@keyframes vote-dim {
+  from {
+    opacity: 1;
+  }
+}
+
+/* A square picture per game: public/games/icons/<game id>.png */
+.game-icon {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.game-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.list.games > li {
+  min-height: 68px;
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.list.games > li.mine {
+  background: var(--accent-tint);
+}
+
+.list.games > li.disabled {
+  opacity: 0.45;
+}
+
+/* Voters: small faces in a row, each over the half of the one before it. */
+.faces {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding-left: 11px;
+}
+
+.faces .av {
+  --size: 22px;
+  margin-left: -11px;
+  font-size: 11px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.list.games > li.mine .faces .av {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+
+.av.xs {
+  --size: 22px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vote-clock > span {
+    animation: none;
+  }
+
+  .vote-clock.start > span {
+    transform: none;
+  }
+
+  .list.games > li.chosen,
+  .list.games > li.chosen .game-icon,
+  .list.games > li.chosen > .icon,
+  .list.games > li.dimmed {
+    animation: none;
+  }
+}

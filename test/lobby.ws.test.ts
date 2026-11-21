@@ -73,7 +73,7 @@ describe.skipIf(!TEST_DATABASE_URL)('lobby WebSocket (postgres)', () => {
     app = await buildServer({
       auth,
       hub,
-      publicDir: fileURLToPath(new URL('../public/', import.meta.url)),
+      publicDir: fileURLToPath(new URL('./fixtures/public/', import.meta.url)),
       socket: over.socket,
     });
     await app.listen({ port: 0, host: '127.0.0.1' });

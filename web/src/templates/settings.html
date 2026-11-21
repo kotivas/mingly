@@ -1,0 +1,38 @@
+<!-- Settings tab. The segmented controls are wired up by screens/settings.js. -->
+<div class="screen">
+  <header class="head">
+    <h1 data-i18n="tab.settings"></h1>
+  </header>
+  <ul class="list settings">
+    <li>
+      <span class="icon-tile"><i data-icon="sun-moon" data-size="18"></i></span>
+      <div class="row-main">
+        <div data-i18n="settings.theme"></div>
+        <div class="row-sub" data-ref="themeSub"></div>
+      </div>
+      <div class="seg icons" role="radiogroup" data-ref="themeSeg">
+        <span class="seg-thumb"></span>
+        <button class="seg-btn" type="button" role="radio" data-value="light" data-i18n-label="theme.light">
+          <i data-icon="sun" data-size="18"></i>
+        </button>
+        <button class="seg-btn" type="button" role="radio" data-value="dark" data-i18n-label="theme.dark">
+          <i data-icon="moon" data-size="18"></i>
+        </button>
+        <button class="seg-btn" type="button" role="radio" data-value="system" data-i18n-label="theme.system">
+          <i data-icon="smartphone" data-size="18"></i>
+        </button>
+      </div>
+    </li>
+    <li>
+      <span class="icon-tile"><i data-icon="languages" data-size="18"></i></span>
+      <div class="row-main">
+        <div data-i18n="settings.language"></div>
+      </div>
+      <div class="seg" role="radiogroup" data-ref="languageSeg">
+        <span class="seg-thumb"></span>
+        <button class="seg-btn" type="button" role="radio" data-value="ru"><span>Русский</span></button>
+        <button class="seg-btn" type="button" role="radio" data-value="en"><span>English</span></button>
+      </div>
+    </li>
+  </ul>
+</div>

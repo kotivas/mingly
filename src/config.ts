@@ -8,6 +8,11 @@ export interface Config {
   port: number;
   /** Interface to listen on; use 127.0.0.1 behind a reverse proxy. */
   host: string;
+  /**
+   * Telegram chat id of the test group (TEST_GROUP_ID), or null. That group is also offered the games
+   * whose availability is `test`.
+   */
+  testGroupChatId: number | null;
 }
 
 function required(env: NodeJS.ProcessEnv, key: string): string {
@@ -22,6 +27,17 @@ function positiveInt(env: NodeJS.ProcessEnv, key: string, fallback: number): num
   const value = Number(raw);
   if (!Number.isInteger(value) || value <= 0) {
     throw new Error(`Env var ${key} must be a positive integer`);
+  }
+  return value;
+}
+
+/** A Telegram chat id: a non-zero integer, negative for groups, e.g. -1001234567890. */
+function optionalChatId(env: NodeJS.ProcessEnv, key: string): number | null {
+  const raw = env[key]?.trim();
+  if (!raw) return null;
+  const value = Number(raw);
+  if (!/^-?\d+$/.test(raw) || !Number.isSafeInteger(value) || value === 0) {
+    throw new Error(`Env var ${key} must be a Telegram chat id, e.g. -1001234567890`);
   }
   return value;
 }
@@ -46,5 +62,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     initDataMaxAgeSec: positiveInt(env, 'INIT_DATA_MAX_AGE_SEC', 24 * 60 * 60),
     port: positiveInt(env, 'PORT', 3000),
     host: env.HOST?.trim() || '0.0.0.0',
+    testGroupChatId: optionalChatId(env, 'TEST_GROUP_ID'),
   };
 }

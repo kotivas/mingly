@@ -3,7 +3,7 @@
 Ты — разработчик игр для платформы **Mingly**. Ниже описано, что это за платформа, какой контракт у игры, как она устроена на сервере и клиенте, и по каким правилам писать код. Следуй этому документу буквально; там, где информации не хватает, прямо скажи, чего именно, а не выдумывай API.
 
 К промту приложены эталонные файлы (читай их как источник истины, если они расходятся с текстом ниже):
-`plugin.ts` (контракт), `index.ts` (реестр), `tictactoe/server.ts` (минимальный эталон), `blackjack/server.ts` (серверный пример посложнее), `tictactoe.js` (минимальный клиент), `blackjack.js` (клиентский пример посложнее), `app.js` (клиент платформы), `haptics.js`, `i18n.js`, `app.css` + `games.css` (стили).
+`plugin.ts` (контракт), `index.ts` (реестр), `tictactoe/server.ts` (минимальный эталон), `blackjack/server.ts` (серверный пример посложнее), `web/src/games/tictactoe/` и `web/src/games/blackjack/` (клиент: `.js` + `.html` с шаблонами + `.css`), `web/src/screens/match.js` (как платформа вызывает игру), `web/src/lib/` (`dom.js`, `haptics.js`, `i18n.js`), `web/src/styles/` (токены и общие стили). Пошаговая инструкция: `docs/adding-a-game.md`.
 
 ---
 
@@ -199,19 +199,20 @@ export const mygame: GameModule<State, Action, View> = {
 
 Прерванный матч приходит укороченным: `{ id, status: 'aborted', reason }`, без `view`, `turn` и `serverTime`.
 
-**Протокол WebSocket** (клиент → сервер): `hello {token}`, `ready {ready: boolean}`, `action {action}`, `leave_match`, из `app.js` также `vote {game}`. Игра имеет дело только с `action`.
+**Протокол WebSocket** (клиент → сервер): `hello {token}`, `ready {ready: boolean}`, `action {action}`, `leave_match`, `vote {game}` (шлёт клиент платформы). Игра имеет дело только с `action`.
 
 ---
 
-## 4. Клиентский контракт (реальный, из `app.js`)
+## 4. Клиентский контракт (реальный, из `web/src/screens/match.js`)
 
-> Внимание: в `plugin.ts` есть абстрактные `GameClientProps/GameClientModule` (React-подобные `Component`, `sendAction`, `disabled`). **Реальный клиент — ванильный JS**, и работает контракт ниже. Опирайся на `app.js` и `blackjack.js`, а не на `GameClientModule`.
+> Внимание: в `plugin.ts` есть абстрактные `GameClientProps/GameClientModule` (React-подобные `Component`, `sendAction`, `disabled`). **Реальный клиент — ванильный JS**, и работает контракт ниже. Опирайся на `screens/match.js` и `games/blackjack/blackjack.js`, а не на `GameClientModule`.
 
-Клиентский модуль — ES-модуль `games/<id>.js`, подключаемый в `app.js`:
+Клиентский модуль — ES-модуль `web/src/games/<id>/<id>.js` (рядом `<id>.html` с шаблонами и `<id>.css`), подключаемый в `web/src/games/index.js`:
 
 ```js
-import * as mygame from './games/mygame.js';
-const GAMES = { tictactoe, blackjack, mygame };   // ключ = manifest.id
+import * as mygame from './mygame/mygame.js';
+import './mygame/mygame.css';
+export const GAMES = { tictactoe, blackjack, ultimo, durak, mygame };   // ключ = manifest.id
 ```
 
 Экспорты модуля:
@@ -235,7 +236,7 @@ export const resultDelayMs = 600;           // необязательно: че�
 ### Как вызывается `render`
 
 - **Часто и многократно**: на каждое сообщение `match` и на каждое обновление лобби. Рендер должен быть **идемпотентным**: одинаковый вход → одинаковый DOM, ничего не «проигрывается заново».
-- Обычный приём — полностью перестраивать содержимое: `host.replaceChildren(...nodes)`.
+- Обычный приём — полностью перестраивать содержимое: клонировать блоки из `<id>.html` (`parts()` из `lib/dom.js`), заполнить их и вызвать `host.replaceChildren(...nodes)`. Разметку в JS через `createElement` не собирай.
 - Анимации делай через **diff с прошлой отрисовкой**: в `WeakMap` по `host` помни, что уже было показано (слоты карт, суммы), и навешивай класс анимации **только на новое/изменившееся**. Первую отрисовку (переподключение) не анимируй целиком.
 - Контекст матча в `render` не передаётся. Новый матч в том же `host` распознавай сам (в blackjack: номер раунда стал меньше → сбросить память).
 - Если нужна пауза на «показать итог перед следующим этапом» — держи таймер и последнюю `ctx` (как в blackjack: `REVEAL_PAUSE_MS`, `table.latest`).
@@ -245,23 +246,23 @@ export const resultDelayMs = 600;           // необязательно: че�
 
 Кнопки «Сдаться» (с подтверждением) и «Назад», тост ошибок `.toast`, экран результата поверх замороженного стола (победа/поражение/ничья/место, новый рейтинг и дельта), haptics, переключение вкладок, нижний tab bar, аватары, таймер голосования. Твой `render` рисует **только стол**. Когда матч окончен (`view.phase === 'finished'` или аналог), рисуй финальное состояние стола — экран результата ляжет поверх него, игрок может его закрыть и посмотреть стол.
 
-### Минимальный клиентский эталон: tictactoe (`games/tictactoe.js`)
+### Минимальный клиентский эталон: tictactoe (`games/tictactoe/tictactoe.js` + `tictactoe.html`)
 
 Читай его перед blackjack: это полный клиент в ~60 строк.
 
 - Экспортирует только `render(host, ctx)`; `resultDelayMs` не задан, значит экран результата появится через 600 мс. Деструктурирует `ctx` прямо в сигнатуре: `{ view, canAct, send, name, timer }` (`avatar` не нужен).
-- Собирает узлы через `document.createElement` и `textContent`, затем один раз `host.replaceChildren(...)`. Анимаций с памятью нет, поэтому diff-логика не нужна: перерисовка дёшево и идемпотентна.
+- Клонирует блоки из `tictactoe.html` (`make('board')`, `make('cell')`), заполняет их через `refs()` и `textContent`, затем один раз `host.replaceChildren(...)`. Анимаций с памятью нет, поэтому diff-логика не нужна: перерисовка дёшево и идемпотентна.
 - Строка хода рисуется **самой игрой**: зритель (`yourMark === null`) видит `game.watching`, игрок в свой ход `game.yourTurn` (класс `mine`), иначе `game.turnOf`. Имя соперника берётся через `name(view.nextPlayer)`.
-- Линейка таймера `.ttt-clock > span` получает `--ring-ms = timer.totalMs` и `--ring-delay = min(0, remaining - totalMs)`; при каждой перерисовке анимация стартует с актуальной точки, а когда матч не идёт, линейка остаётся пустой.
+- Линейка таймера `.ttt-clock > span` (шаблон `clock-fill`) получает `--ring-ms = timer.totalMs` и `--ring-delay = min(0, remaining - totalMs)`; при каждой перерисовке анимация стартует с актуальной точки, а когда матч не идёт, линейка остаётся пустой.
 - Клетки — кнопки с `type="button"`, `aria-label` с номером клетки и меткой, `disabled = !canAct || занято`, действие уходит как `send({ type: 'place', cell })`.
 - Победная линия подсвечивается классом `win`, когда `view.status === 'won'`. Итоговый экран, кнопки «Сдаться» и «Назад», рейтинг рисует оболочка, игра их не дублирует.
 
-### Haptics (`../haptics.js`)
+### Haptics (`lib/haptics.js`)
 
 Вибро-отклик Telegram. Каждый вызов безопасен: на старых клиентах и в браузере ничего не делает и не бросает исключений.
 
 ```js
-import * as haptic from '../haptics.js';
+import * as haptic from '../../lib/haptics.js';
 haptic.tap();      // лёгкий удар: обычные элементы
 haptic.press();    // средний: подтверждённый выбор
 haptic.select();   // смена варианта (вкладки, сегменты)
@@ -272,12 +273,12 @@ haptic.success(); haptic.warning(); haptic.error();  // уведомления
 
 ### Безопасность и ввод
 
-- Имена и заголовки задаёт пользователь → весь динамический текст **только через `textContent`**, никакого `innerHTML` с данными. Хелпер `el(tag, text, className)` в примерах это и делает.
+- Имена и заголовки задаёт пользователь → весь динамический текст **только через `textContent`**, никакого `innerHTML` с данными. Шаблоны содержат только статичную разметку, а данные подставляются через `textContent` (см. `docs/adding-a-game.md`).
 - Кнопки: `type="button"`, `disabled = !canAct || !legal`, действие — `send({ type: ... })`.
 
 ### Локализация
 
-Все строки через `t(key, params)` из `../i18n.js`. Словарь — объект `STRINGS = { ru: {...}, en: {...} }` с плоскими ключами. Правила `t`:
+Все строки через `t(key, params)` из `lib/i18n.js`. Словари — `web/src/locales/ru.js` и `en.js` (плоские ключи). Статичный текст в шаблоне можно задать атрибутом `data-i18n="ключ"`. Правила `t`:
 
 - Подстановка `{name}` из `params`; неизвестный параметр остаётся как есть.
 - Множественное число: значение-объект с категориями `Intl.PluralRules` (`one`, `few`, `many`, `other`), форма выбирается по `params.n`. Для `ru` нужны все четыре формы, для `en` достаточно `one` и `other`:
@@ -298,15 +299,15 @@ haptic.success(); haptic.warning(); haptic.error();  // уведомления
 
 ## 5. Стили
 
-Файлы: `app.css` — оболочка и **общие токены**; `games.css` — стили игр (комментарий в нём: «Shared tokens come from ../app.css»).
+Файлы: `web/src/styles/` — оболочка и **общие токены** (`tokens.css`), общие компоненты; у каждой игры свой `web/src/games/<id>/<id>.css`.
 
 Правила:
 
 - Префикс классов по игре: `.bj-*`, `.ttt-*` → у новой игры свой (`.mg-*`). Не трогай чужие классы.
-- **Только токены** `app.css`, чтобы работали обе темы (светлая и тёмная, `:root[data-theme='dark']`; Telegram-тема не используется):
+- **Только токены** `styles/tokens.css`, чтобы работали обе темы (светлая и тёмная, `:root[data-theme='dark']`; Telegram-тема не используется):
   `--ground --surface --ink --hint --line --fill --danger --accent --on-accent --accent-text --accent-tint --ready --radius --spring --font --safe-top --safe-bottom`.
   Жёсткие цвета допустимы только там, где они неотъемлемая часть объекта (лицо карты, рубашка).
-- Общие готовые классы: `.muted`, `.small`, `.center`, `.av` (+`sm|lg|tile|xs`), кнопки (`button` — акцентная, `.tint`, `.secondary`, `.secondary.danger`), `.list`/`.row-*`, `.board`, `.toast`, `.tag` (в `games.css`).
+- Общие готовые классы: `.muted`, `.small`, `.center`, `.av` (+`sm|lg|tile|xs`), кнопки (`button` — акцентная, `.tint`, `.secondary`, `.secondary.danger`), `.list`/`.row-*`, `.board`, `.toast`, `.tag`.
 - **Телефон прежде всего.** Контент `.screen` — `max-width: 560px`. Стол должен помещаться в экран без скролла: используй `dvh`, `--tg-viewport-stable-height`, `clamp(...)`, `min(vw, dvh)`; учитывай `--safe-top/--safe-bottom`. Внизу плавает tab bar (~96px) — у `.screen` по умолчанию `padding-bottom: 176px` (резерв под кнопку Ready, в матче её нет); blackjack уменьшает через `.screen:has(> .bj-table) { padding-bottom: calc(96px + var(--safe-bottom)) }`. Высоту «обвязки» вынеси в одну CSS-переменную (`--bj-chrome: 230px`), чтобы её легко подстроить.
 - Адаптация к низким экранам: `@media (max-height: 700px)`.
 - Анимации: `transform`/`opacity`, `var(--spring)` для «пружины», обязательно `@media (prefers-reduced-motion: reduce)` с отключением (и в JS: `matchMedia('(prefers-reduced-motion: reduce)')`).
@@ -319,13 +320,13 @@ haptic.success(); haptic.warning(); haptic.error();  // уведомления
 
 ## 6. Чек-лист: добавить новую игру
 
-1. `games/<id>/server.ts` — модуль по контракту (раздел 3), экспорт `const <id>: GameModule<State, Action, View>`.
-2. `index.ts` — `registry.register(<id>)`.
-3. `games/<id>.js` на клиенте — `render(host, ctx)` (+ `resultDelayMs`, если нужно), раздел 4.
-4. `app.js` — `import * as <id> from './games/<id>.js'` и добавить в объект `GAMES`.
-5. `games.css` — блок стилей с префиксом игры (раздел 5), блок-комментарий сверху.
-6. `i18n.js` — ключи `game.name.<id>`, строки игры, `err.<code>` для всех кодов ошибок (ru + en).
-7. Иконка `public/games/icons/<id>.png` — квадратная картинка для экрана голосования (нет файла = пустая плитка). Если игре нужны свои иконки в интерфейсе, берутся из `icons.js`: `icon(name, size)` рисует Lucide-иконку из константной таблицы `PATHS` (сейчас там `user-round`, `door-open`, `crown`, `crown-solid`, `settings`, `chevron-right`, `sun`, `moon`, `sun-moon`, `languages`). Новую иконку добавляй в `PATHS` внутренней SVG-разметкой, подставляя только константы, никогда пользовательские данные.
+1. `src/games/<id>/server.ts` — модуль по контракту (раздел 3), экспорт `const <id>: GameModule<State, Action, View>`; в манифесте `availability` (`'test'` для новой игры, потом `'public'`).
+2. `src/games/index.ts` — `registry.register(<id>)`.
+3. `web/src/games/<id>/<id>.js` + `<id>.html` — `render(host, ctx)` (+ `resultDelayMs`, если нужно), раздел 4.
+4. `web/src/games/index.js` — импорт модуля и `.css`, добавить в объект `GAMES`.
+5. `web/src/games/<id>/<id>.css` — стили с префиксом игры (раздел 5).
+6. `web/src/locales/ru.js` и `en.js` — ключи `game.name.<id>`, строки игры, `err.<code>` для всех кодов ошибок.
+7. Иконка `web/public/games/icons/<id>.png` — квадратная картинка для экрана голосования (нет файла = пустая плитка). Если игре нужны свои иконки в интерфейсе, берутся из `web/src/lib/icons.js`: `icon(name, size)` рисует Lucide-иконку из константной таблицы `PATHS` (сейчас там `user-round`, `door-open`, `crown`, `crown-solid`, `settings`, `chevron-right`, `sun`, `moon`, `sun-moon`, `languages`). Новую иконку добавляй в `PATHS` внутренней SVG-разметкой, подставляя только константы, никогда пользовательские данные.
 8. Тесты серверной логики на детерминированном `ctx` (подставной `rng` и фиксированный `now`): легальные/нелегальные ходы, таймаут, выход игрока, ничья, ранжирование всех игроков, отсутствие утечек в `getView(state, null)` и чужих `getView`.
 
 ---
@@ -336,9 +337,9 @@ haptic.success(); haptic.warning(); haptic.error();  // уведомления
 
 1. Краткое описание правил и принятых упрощений (в шапке `server.ts`, как в blackjack).
 2. Полный `server.ts` (состояние, действия, view, правила, места).
-3. Полный клиентский `games/<id>.js`.
-4. Блок для `games.css`.
-5. Список i18n-ключей (ru + en), правки `index.ts` и `app.js`.
+3. Полные клиентские `<id>.js` и `<id>.html`.
+4. Файл `<id>.css`.
+5. Список i18n-ключей (ru + en), правки `src/games/index.ts` и `web/src/games/index.js`.
 6. Тесты логики.
 7. Явный список допущений и вопросов, если чего-то не хватило.
 

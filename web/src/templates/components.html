@@ -1,0 +1,56 @@
+<!-- Small reusable pieces. Each <template> has one root element; lib/components.js fills them in. -->
+
+<!-- Avatar: the initial on a tinted disc; a photo goes on top when there is one. -->
+<template id="avatar"><span class="av" aria-hidden="true"></span></template>
+
+<!-- The group leader's avatar wears a small crown pinned to its corner. -->
+<template id="avatar-crowned">
+  <span class="av-wrap">
+    <span class="av" aria-hidden="true" data-ref="av"></span>
+    <span class="crown"><i data-icon="crown-solid" data-size="18"></i></span>
+  </span>
+</template>
+
+<template id="avatar-photo"><img alt="" decoding="async" referrerpolicy="no-referrer" /></template>
+
+<!-- Error or "open from Telegram" message; the retry button is removed when there is nothing to retry. -->
+<template id="state">
+  <div class="state">
+    <h1 data-ref="title"></h1>
+    <p data-ref="message"></p>
+    <button data-ref="retry"></button>
+  </div>
+</template>
+
+<!-- A quiet label after a row title, for example a Telegram chat tag. -->
+<template id="note"><span class="note"></span></template>
+
+<!-- Little faces of the players who chose a game; each one covers half of the previous one. -->
+<template id="faces"><span class="faces"></span></template>
+
+<!-- Placeholder row of a list that is still loading. -->
+<template id="sk-row">
+  <li class="sk-row" aria-hidden="true">
+    <span class="sk sk-rank" data-ref="rank"></span>
+    <span class="sk sk-av" data-ref="av"></span>
+    <div class="row-main">
+      <span class="sk sk-line" data-ref="line"></span>
+      <span class="sk sk-line sm" data-ref="subline"></span>
+    </div>
+    <span class="sk sk-end"></span>
+  </li>
+</template>
+
+<!-- A button of the tab bar; the icon placeholder is replaced by the tab's icon. -->
+<template id="tab">
+  <button class="tab" type="button">
+    <span data-ref="icon"></span>
+    <span data-ref="label"></span>
+  </button>
+</template>
+
+<!-- The bar of a clock (vote countdown, then the green start bar); CSS custom properties set its timing. -->
+<template id="clock-fill"><span></span></template>
+
+<!-- Shown in place of a board when the server runs a game this client has no module for. -->
+<template id="unsupported-game"><p class="muted"></p></template>
