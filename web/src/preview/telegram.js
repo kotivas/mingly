@@ -4,6 +4,9 @@ import { ME } from './data.js';
 export function installTelegram() {
   const language = navigator.language?.toLowerCase().startsWith('ru') ? 'ru' : 'en';
   const noop = () => {};
+  // Telegram tells the page how tall the phone's status bar is through this variable (see --safe-top).
+  // Without it the top edge of the page would look different from a phone.
+  document.documentElement.style.setProperty('--tg-safe-area-inset-top', '47px');
   window.Telegram = {
     WebApp: {
       initData: 'preview', // never sent anywhere: the API calls are answered in the browser

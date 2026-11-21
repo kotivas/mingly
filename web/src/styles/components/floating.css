@@ -94,3 +94,31 @@
     backdrop-filter: none;
   }
 }
+
+/* Top edge: glass behind the system bars (phone status bar, Telegram header). Content that scrolls up
+   blurs and fades out under them instead of running into them. The layer is as tall as the inset
+   (--safe-top), so where there is no inset (an ordinary browser) it is not there at all. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 8; /* above the content, below the Ready bar, the tab bar and the result message */
+  height: var(--safe-top);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  /* The lower part fades out, so the glass has no hard edge. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  body::before {
+    background: var(--ground);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
