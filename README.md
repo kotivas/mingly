@@ -166,7 +166,14 @@ be `public`, or the server refuses to start. Changing `availability` or `TEST_GR
 - `src/styles/` — tokens, base, `components/`, `screens/`; `main.css` lists them in cascade order.
 - `web/public/` — static files copied as they are (game icons, banners).
 
-Development: `npm run dev` (server, :3000) and `npm run dev:web` (Vite, :5173, proxies `/api`, `/health`, `/ws`).
+Development: `npm run dev:web` (Vite, :5173) opens the app in an ordinary browser in **Preview Mode**: no Telegram,
+no login and no backend are needed. A stand-in for `Telegram.WebApp`, demo answers for `/api/*` and a stand-in
+for the `/ws` WebSocket live in `web/src/preview/` (demo data in `data.js`). In a preview room, tap Ready, vote and play
+tic-tac-toe against Bob; the other games' boards are not simulated. CSS changes are applied by Vite HMR without a
+reload; JS and HTML template changes reload the page, as Vite does for modules without an HMR boundary.
+Preview Mode is loaded only when `import.meta.env.DEV` is true, so `npm run build` leaves it out. It also steps aside
+when the page is opened inside Telegram with real `initData` (for example through a tunnel to the dev server);
+then the real login and the server on :3000 (`npm run dev`, proxied by Vite) are used.
 Production: `npm run build` compiles the server to `dist/` and the client to `dist/public/`, which Fastify serves.
 
 ## Setup

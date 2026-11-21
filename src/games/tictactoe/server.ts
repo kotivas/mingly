@@ -53,7 +53,7 @@ export const tictactoe: GameModule<State, Action, View> = {
     maxPlayers: 2,
     ratingWeight: 0.5,
     turnTimeoutMs: TURN_TIMEOUT_MS,
-    availability: 'test',
+    availability: 'public',
     hasHiddenInfo: false,
   },
 

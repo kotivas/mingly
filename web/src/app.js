@@ -6,7 +6,7 @@ import { page, translate } from './lib/dom.js';
 import { stateBox } from './lib/components.js';
 import { t, initLang } from './lib/i18n.js';
 import { applyTheme, storedThemeMode, followDevice } from './lib/theme.js';
-import { tg } from './lib/telegram.js';
+import { telegram } from './lib/telegram.js';
 import { state, ui, g } from './state.js';
 import { connect } from './socket.js';
 import { openGroup } from './room.js';
@@ -44,6 +44,7 @@ function renderLanguage() {
 // Full height, and edge-to-edge on clients that support it (Bot API 8.0). Called on every start path,
 // including links opened from a group, which Telegram may open in a compact sheet.
 function fit() {
+  const tg = telegram();
   try {
     if (!tg.isExpanded) tg.expand();
     if (tg.isVersionAtLeast?.('8.0') && !tg.isFullscreen) tg.requestFullscreen?.();
@@ -53,6 +54,7 @@ function fit() {
 }
 
 export async function main() {
+  const tg = telegram();
   applyTheme(storedThemeMode());
   tg?.onEvent?.('themeChanged', followDevice);
   initLang(tg?.initDataUnsafe?.user?.language_code);
@@ -81,7 +83,7 @@ async function loadHubFirst() {
   }
 
   fit();
-  const start = tg.initDataUnsafe?.start_param;
+  const start = telegram().initDataUnsafe?.start_param;
   if (start) await openGroup(start);
 
   // Telegram suspends the page in the background; reconnect as soon as it comes back.

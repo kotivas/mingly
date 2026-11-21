@@ -1,0 +1,67 @@
+// Answers the app's /api calls in the browser. Every other request goes to the network as usual,
+// so Vite's own requests are not touched.
+import { ME, GROUPS, OTHERS, groupById, groupPhoto } from './data.js';
+
+const TOKEN = 'preview-token:';
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const json = (status, body) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+function profileOf(group) {
+  return {
+    user: ME,
+    member: { rating: group.rating, rank: group.rank, gamesPlayed: group.gamesPlayed, wins: group.wins },
+    group: { publicId: group.publicId, title: group.title, memberCount: group.memberCount },
+  };
+}
+
+function leaderboardOf(group) {
+  const mine = { userId: ME.id, ...ME, rating: group.rating, gamesPlayed: group.gamesPlayed, wins: group.wins };
+  const others = OTHERS.map((p, i) => ({ userId: p.id, ...p, photoUrl: null, rating: 1100 - i * 45, gamesPlayed: 9 - i, wins: 6 - i }));
+  return [...others, mine].sort((a, b) => b.rating - a.rating);
+}
+
+function route(method, path, body, headers) {
+  if (method === 'POST' && path === '/api/hub') {
+    const rated = GROUPS.filter((g) => g.gamesPlayed > 0);
+    const average = rated.length ? Math.round(rated.reduce((sum, g) => sum + g.rating, 0) / rated.length) : null;
+    return { user: ME, averageRating: average, groups: GROUPS.map(({ wins, ...g }) => g) };
+  }
+  if (method === 'POST' && path === '/api/auth') {
+    const group = groupById(body?.room);
+    return { token: TOKEN + group.publicId, expiresAt: Date.now() + 3_600_000, profile: profileOf(group) };
+  }
+  const token = String(headers?.get?.('authorization') ?? headers?.authorization ?? '').replace('Bearer ', '');
+  if (!token.startsWith(TOKEN)) return null;
+  const group = groupById(token.slice(TOKEN.length));
+  if (path === '/api/me') return profileOf(group);
+  if (path === '/api/leaderboard') return { players: leaderboardOf(group) };
+  return null;
+}
+
+export function installApi() {
+  const network = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const url = new URL(typeof input === 'string' ? input : input.url, location.href);
+    if (!url.pathname.startsWith('/api/')) return network(input, init);
+    await wait(150); // a little delay, so that loading states can be seen
+    let body = null;
+    try {
+      body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
+    } catch {
+      // not JSON: treated as no body
+    }
+    const result = route((init.method ?? 'GET').toUpperCase(), url.pathname, body, new Headers(init.headers));
+    return result ? json(200, result) : json(404, { error: 'not_found' });
+  };
+
+  // Group photos come from the server: draw a stand-in picture instead of asking for them.
+  const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  Object.defineProperty(HTMLImageElement.prototype, 'src', {
+    ...src,
+    set(value) {
+      src.set.call(this, String(value).startsWith('/api/group-photo/') ? groupPhoto(String(value)) : value);
+    },
+  });
+}

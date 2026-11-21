@@ -10,7 +10,7 @@ import { skeletonRows, stateBox } from './lib/components.js';
 import { postJson } from './lib/api.js';
 import { t } from './lib/i18n.js';
 import * as haptic from './lib/haptics.js';
-import { tg } from './lib/telegram.js';
+import { telegram } from './lib/telegram.js';
 import { state, ui, g } from './state.js';
 import { connect } from './socket.js';
 import { showTab, renderTabbar, updateBar } from './screens/shell.js';
@@ -137,7 +137,7 @@ export async function openGroup(publicId, title = '') {
 }
 
 export async function login(room) {
-  const res = await postJson('/api/auth', { initData: tg.initData, room });
+  const res = await postJson('/api/auth', { initData: telegram().initData, room });
   if (res.error) return { error: res.error };
   state.session = { token: res.body.token, expiresAt: res.body.expiresAt };
   state.profile = res.body.profile;

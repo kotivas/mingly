@@ -2,7 +2,7 @@
 // choice of light or dark is stored. With 'system' the device is asked again at every launch, every
 // time the app comes back to the front, and whenever the device switches.
 
-import { tg } from './telegram.js';
+import { telegram } from './telegram.js';
 
 // Page background per theme, mirrored in styles/tokens.css; used for the Telegram header and bottom bar.
 const THEME_COLORS = { light: '#f2f2f7', dark: '#000000' };
@@ -42,6 +42,7 @@ export function applyTheme(mode, save = false) {
   }
   // Fixed colors for the Telegram chrome, so it never shows Telegram's own theme.
   try {
+    const tg = telegram();
     tg?.setHeaderColor?.(THEME_COLORS[theme]);
     tg?.setBackgroundColor?.(THEME_COLORS[theme]);
     tg?.setBottomBarColor?.(THEME_COLORS[theme]);

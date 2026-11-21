@@ -7,14 +7,14 @@ import { postJson } from '../lib/api.js';
 import { t } from '../lib/i18n.js';
 import { fullName, groupPhotoUrl, placeText } from '../lib/format.js';
 import * as haptic from '../lib/haptics.js';
-import { tg } from '../lib/telegram.js';
+import { telegram } from '../lib/telegram.js';
 import { state, ui } from '../state.js';
 import { openGroup } from '../room.js';
 
 const makeProfile = page(profileHtml);
 
 export async function loadHub() {
-  const res = await postJson('/api/hub', { initData: tg.initData });
+  const res = await postJson('/api/hub', { initData: telegram().initData });
   if (res.error) return { error: res.error };
   state.hub = res.body;
   renderHub();
