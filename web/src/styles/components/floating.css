@@ -107,6 +107,16 @@ body::before {
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
   /* The lower part fades out, so the glass has no hard edge. */
+-webkit-mask-image: linear-gradient(
+  to bottom,
+  #000 calc(100% - 4px),
+  transparent 100%
+);
+mask-image: linear-gradient(
+  to bottom,
+  #000 calc(100% - 4px),
+  transparent 100%
+);
   pointer-events: none;
 }
 
