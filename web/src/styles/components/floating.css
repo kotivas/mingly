@@ -103,7 +103,7 @@ body::before {
   position: fixed;
   inset: 0 0 auto;
   z-index: 8; /* above the content, below the Ready bar, the tab bar and the result message */
-  height: calc(var(--safe-top) * 1.4);;
+  height: var(--safe-top);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
   /* The lower part fades out, so the glass has no hard edge. */
