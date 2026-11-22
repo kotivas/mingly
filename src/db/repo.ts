@@ -106,15 +106,16 @@ export async function updateGroupTitle(db: Db, chatId: number, title: string): P
 export async function upsertUser(db: Db, tg: TelegramUser): Promise<UserRow> {
   const { rows } = await db.query(
     `INSERT INTO users (telegram_id, first_name, last_name, username, photo_url, language_code, can_dm)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     VALUES ($1, $2, $3, $4, $5, $6, true)
      ON CONFLICT (telegram_id) DO UPDATE SET
        first_name = EXCLUDED.first_name,
        last_name = EXCLUDED.last_name,
        username = EXCLUDED.username,
        photo_url = EXCLUDED.photo_url,
        language_code = EXCLUDED.language_code,
-       -- Telegram only ever grants here; a block is recorded by the bot (setCanDm) when it learns of it.
-       can_dm = users.can_dm OR EXCLUDED.can_dm,
+       -- A user is assumed reachable until a delivery fails (setCanDm false); Telegram saying the bot
+       -- may write to them ($7) re-enables a user who failed before.
+       can_dm = users.can_dm OR $7,
        updated_at = now()
      RETURNING ${USER_COLS}`,
     [tg.id, tg.firstName, tg.lastName, tg.username, tg.photoUrl, tg.languageCode, tg.allowsWriteToPm],
@@ -252,7 +253,9 @@ export async function countGroups(db: Db): Promise<number> {
 }
 
 /**
- * Record whether the bot can write to a user in private. Granting creates the user row if the user has
+ * Record whether the bot can write to a user in private. Everybody is assumed reachable (the column
+ * defaults to true); this records the facts Telegram gives: a block or a refused message (false), Start,
+ * an unblock or granted access (true). Granting creates the user row if the user has
  * not opened the Mini App yet (the name comes from the bot update); revoking only touches an existing row.
  */
 export async function setCanDm(

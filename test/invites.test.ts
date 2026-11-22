@@ -74,7 +74,8 @@ describe.skipIf(!TEST_DATABASE_URL)('InviteService (postgres)', () => {
     publicId = group.publicId;
     await addMember('alex', 1, true);
     await addMember('bob', 2, true, 'ru');
-    await addMember('carol', 3, false); // never started the bot: cannot be written to
+    await addMember('carol', 3, true);
+    await setCanDm(db.pool, tg(3, 'carol'), false); // a delivery to her failed before
     await addMember('dave', 4, true);
   });
 
@@ -125,7 +126,7 @@ describe.skipIf(!TEST_DATABASE_URL)('InviteService (postgres)', () => {
   });
 
   it('rejects people who are not invitable', async () => {
-    expect(await codeOf(service.invite(claims('alex'), ids.carol!))).toBe('bad_target'); // cannot be written to
+    expect(await codeOf(service.invite(claims('alex'), ids.carol!))).toBe('bad_target'); // refused delivery before
     expect(await codeOf(service.invite(claims('alex'), ids.alex!))).toBe('bad_target'); // yourself
     expect(await codeOf(service.invite(claims('alex'), 9999))).toBe('bad_target'); // nobody
     await db.pool.query('UPDATE group_members SET is_active = false WHERE user_id = $1', [ids.dave]);
@@ -160,7 +161,7 @@ describe.skipIf(!TEST_DATABASE_URL)('InviteService (postgres)', () => {
     sender.next = 'blocked';
     expect(await codeOf(service.invite(claims('alex'), ids.bob!))).toBe('cannot_message');
     const list = (await service.candidates(claims('alex'))).candidates;
-    expect(list.map((c) => c.userId)).toEqual([ids.dave]); // bob is no longer offered
+    expect(list.map((c) => c.userId)).toEqual([ids.dave]); // bob is no longer offered (carol was refused before)
     const { rows } = await db.pool.query('SELECT count(*)::int AS n FROM invites');
     expect(rows[0].n).toBe(0);
   });
@@ -171,6 +172,22 @@ describe.skipIf(!TEST_DATABASE_URL)('InviteService (postgres)', () => {
     sender.next = 'sent';
     await service.invite(claims('alex'), ids.bob!);
     expect(sender.sent).toHaveLength(1);
+  });
+
+  it('assumes a new user is reachable, and takes the word of Telegram over an earlier refusal', async () => {
+    const fresh = await upsertUser(db.pool, tg(50, 'newbie')); // allowsWriteToPm: false, never started the bot
+    await upsertMember(db.pool, groupId, fresh.id);
+    members.set(CHAT_ID, 50, 'member');
+    expect((await service.candidates(claims('alex'))).candidates.map((c) => c.userId)).toContain(fresh.id);
+
+    // Carol was refused before; opening the app with write access allowed brings her back.
+    await upsertUser(db.pool, { ...tg(3, 'carol'), allowsWriteToPm: true });
+    expect((await service.candidates(claims('alex'))).candidates.map((c) => c.userId)).toContain(ids.carol);
+  });
+
+  it('keeps a refusal when the user opens the Mini App without write access', async () => {
+    await upsertUser(db.pool, tg(3, 'carol'));
+    expect((await service.candidates(claims('alex'))).candidates.map((c) => c.userId)).not.toContain(ids.carol);
   });
 
   it('keeps can_dm when the user opens the Mini App again', async () => {

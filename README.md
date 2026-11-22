@@ -49,11 +49,13 @@ A player can invite group members to the room. The bot sends the invitee a priva
 "<name> invites you to play in "<group>"!", in the invitee's language, with a **Join** button that
 opens the Mini App in that group's room.
 
-The bot can only write to people who pressed Start, allowed messages from the Mini App
-(`requestWriteAccess`, asked once per device after the room opens), or have not blocked it since.
-This is the `users.can_dm` flag, set from `initData.allows_write_to_pm`, `/start`, the private
-`my_chat_member` update and the `write_access_allowed` service message, and cleared on a block or a
-Telegram 403. Only such group members are offered.
+Telegram does not say beforehand whether the bot may write to someone (it cannot to people who never
+started it), so every member who has opened the room is offered, and the answer is learned from
+delivery. `users.can_dm` defaults to true; a refused message (Telegram 403) or a block of the bot
+sets it to false and the person is no longer offered ("the bot cannot message this person").
+`initData.allows_write_to_pm`, `/start`, an unblock and the `write_access_allowed` service message set
+it back to true. The Mini App also asks once per device to be allowed to write
+(`requestWriteAccess`), which keeps refusals rare.
 
 - `GET /api/invite/candidates` (Bearer): `{ cooldownSec, candidates: [{ userId, firstName, lastName,
   username, photoUrl, waitSec }] }`. `waitSec` is the time left until the person can be invited again
