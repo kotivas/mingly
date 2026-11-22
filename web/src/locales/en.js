@@ -50,7 +50,7 @@ export default {
   'vote.starting': 'Starting…',
   'vote.progress': '{done} of {total} voted',
   'vote.watching': 'The players are choosing a game, you are watching',
-  'vote.needs': 'Needs: {range}',
+  'vote.needs': '{range}',
   'err.voting_in_progress': 'A game vote is on',
   'lobby.ready': 'Ready',
   'lobby.notReady': 'Not ready',
