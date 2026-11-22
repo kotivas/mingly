@@ -17,6 +17,8 @@ export function initSettings(onLanguage) {
   const screen = makeSettings();
   const r = refs(screen);
   themeSub = r.themeSub;
+  // __APP_VERSION__ and __APP_COMMIT__ are substituted by Vite (web/vite.config.js).
+  r.buildInfo.textContent = `v${__APP_VERSION__} · ${__APP_COMMIT__}`;
   updateThemeSub();
   bindSegmented(r.themeSeg, getThemeMode(), (value) => {
     applyTheme(value, true);
