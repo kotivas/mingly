@@ -15,6 +15,11 @@ export interface Config {
   testGroupChatId: number | null;
   /** Telegram user id allowed to use /stats in a private chat with the bot (ADMIN_ID), or null = disabled. */
   adminTelegramId: number | null;
+  /**
+   * Peers whose X-Forwarded-For is trusted (TRUST_PROXY): 'loopback' by default, which fits Caddy on the
+   * same host; an address or CIDR list for another proxy; false when the server faces clients directly.
+   */
+  trustProxy: boolean | string;
 }
 
 function required(env: NodeJS.ProcessEnv, key: string): string {
@@ -55,6 +60,15 @@ function optionalUserId(env: NodeJS.ProcessEnv, key: string): number | null {
   return value;
 }
 
+function trustProxy(env: NodeJS.ProcessEnv): boolean | string {
+  const raw = env.TRUST_PROXY?.trim();
+  if (!raw) return 'loopback';
+  if (raw === 'false') return false;
+  // 'true' would believe X-Forwarded-For from anyone, which lets a client pick its own address.
+  if (raw === 'true') throw new Error("Env var TRUST_PROXY must be 'false', 'loopback' or proxy addresses, not 'true'");
+  return raw;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const miniAppShortName = required(env, 'MINI_APP_SHORT_NAME');
   if (!/^[A-Za-z0-9_]{3,}$/.test(miniAppShortName)) {
@@ -77,5 +91,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     host: env.HOST?.trim() || '0.0.0.0',
     testGroupChatId: optionalChatId(env, 'TEST_GROUP_ID'),
     adminTelegramId: optionalUserId(env, 'ADMIN_ID'),
+    trustProxy: trustProxy(env),
   };
 }

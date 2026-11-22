@@ -16,6 +16,7 @@ export default {
   'settings.on': 'On',
   'settings.off': 'Off',
   'settings.motion': 'Animations',
+  'settings.privacy': 'Privacy policy',
   'theme.light': 'Light',
   'theme.dark': 'Dark',
   'theme.system': 'Same as device',

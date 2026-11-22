@@ -79,6 +79,7 @@ const app = await buildServer({
   groupPhotos: createGroupPhotos({ pool, api, botToken: config.botToken, log: (message) => console.warn(message) }),
   publicDir: fileURLToPath(new URL('../dist/public/', import.meta.url)),
   logger: true,
+  trustProxy: config.trustProxy,
 });
 await app.listen({ port: config.port, host: config.host });
 

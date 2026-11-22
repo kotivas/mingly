@@ -16,6 +16,7 @@ export default {
   'settings.on': 'Вкл',
   'settings.off': 'Выкл',
   'settings.motion': 'Анимации',
+  'settings.privacy': 'Политика конфиденциальности',
   'theme.light': 'Светлая',
   'theme.dark': 'Тёмная',
   'theme.system': 'Как на устройстве',

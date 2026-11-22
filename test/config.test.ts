@@ -16,6 +16,13 @@ describe('loadConfig', () => {
     expect(c.adminTelegramId).toBeNull();
   });
 
+  it('trusts only loopback proxies unless told otherwise', () => {
+    expect(loadConfig(base).trustProxy).toBe('loopback');
+    expect(loadConfig({ ...base, TRUST_PROXY: 'false' }).trustProxy).toBe(false);
+    expect(loadConfig({ ...base, TRUST_PROXY: '10.0.0.0/8' }).trustProxy).toBe('10.0.0.0/8');
+    expect(() => loadConfig({ ...base, TRUST_PROXY: 'true' })).toThrow(/TRUST_PROXY/);
+  });
+
   it('reads and validates ADMIN_ID', () => {
     expect(loadConfig({ ...base, ADMIN_ID: ' 123456789 ' }).adminTelegramId).toBe(123456789);
     expect(() => loadConfig({ ...base, ADMIN_ID: 'abc' })).toThrow(/ADMIN_ID/);

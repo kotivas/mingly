@@ -7,6 +7,8 @@ import { bindSwitch } from '../lib/components.js';
 import { t, getLang, setLang } from '../lib/i18n.js';
 import { applyTheme, getThemeMode } from '../lib/theme.js';
 import { hapticsEnabled, setHaptics, motionMode, setMotion } from '../lib/preferences.js';
+import { tap } from '../lib/haptics.js';
+import { telegram } from '../lib/telegram.js';
 import { ui } from '../state.js';
 
 const makeSettings = page(settingsHtml);
@@ -34,7 +36,32 @@ export function initSettings(onLanguage) {
     setLang(value);
     onLanguage();
   });
+  bindLink(r.privacyRow, openPrivacy);
   ui.views.settings.replaceChildren(screen);
+}
+
+/** The policy is a static page (web/public/privacy*.html), one file per language. */
+function openPrivacy() {
+  const path = getLang() === 'en' ? '/privacy.en.html' : '/privacy.html';
+  const url = new URL(path, window.location.origin).href;
+  const tg = telegram();
+  if (tg?.openLink) tg.openLink(url);
+  else window.open(url, '_blank', 'noopener');
+}
+
+/** A tappable row that also works from the keyboard. */
+function bindLink(row, onOpen) {
+  const open = () => {
+    tap();
+    onOpen();
+  };
+  row.addEventListener('click', open);
+  row.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      open();
+    }
+  });
 }
 
 /** The line under "Theme" names the chosen theme in the current language. */

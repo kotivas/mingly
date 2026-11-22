@@ -1,6 +1,25 @@
 # Replace example.com with your domain. Caddy obtains and renews the certificate itself.
 # WebSocket upgrades are proxied without extra configuration.
 example.com {
-	encode gzip
+	encode zstd gzip
+
+	header {
+		# HTTPS only for a year. No includeSubDomains/preload: add them only if every subdomain is HTTPS.
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=(), usb=(), accelerometer=(), gyroscope=()"
+
+		# The Mini App loads its code from this site and Telegram's script, takes avatars from Telegram's
+		# CDN (any https host), talks to /api and the /ws WebSocket on this host, and may only be embedded
+		# by Telegram (web.telegram.org). Inline <style> is used by the screen templates; inline scripts
+		# are not (the theme bootstrap is /theme-init.js). Do not add X-Frame-Options: it cannot name
+		# Telegram and would block the web client; frame-ancestors does the job.
+		# While testing a change, rename the header to Content-Security-Policy-Report-Only.
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' wss://{host}; frame-ancestors https://telegram.org https://*.telegram.org; base-uri 'self'; form-action 'self'; object-src 'none'"
+
+		-Server
+	}
+
 	reverse_proxy 127.0.0.1:3000
 }

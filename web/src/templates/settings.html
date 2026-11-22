@@ -78,6 +78,21 @@
 
   </ul>
 
+  <!-- About -->
+  <ul class="list settings">
+
+    <li class="tappable" role="link" tabindex="0" data-ref="privacyRow">
+      <span class="icon-tile icon-privacy">
+        <i data-icon="shield-check" data-size="18"></i>
+      </span>
+      <div class="row-main">
+        <div data-i18n="settings.privacy"></div>
+      </div>
+      <i data-icon="chevron-right" data-size="18"></i>
+    </li>
+
+  </ul>
+
   <footer class="settings-footer">
     <div class="settings-footer-brand">Mingly</div>
     <div class="settings-footer-author">2026 ·
@@ -165,6 +180,10 @@
     --tile-color: #7b287d;
   }
 
+  .icon-privacy {
+    --tile-color: #2e7d5b;
+  }
+
   /* Footer ------------------------------------------------------------ */
 
   .settings-footer {
@@ -183,7 +202,7 @@
     font-weight: 600;
     letter-spacing: -0.2px;
   }
-
+  
   .settings-footer-author {
     margin-top: 3px;
     font-size: 11px;
@@ -197,7 +216,7 @@
     opacity: 0.65;
     font-variant-numeric: tabular-nums;
   }
-
+  
   .settings-footer-link {
     color: var(--hint);
     text-decoration: none;

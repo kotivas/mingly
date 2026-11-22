@@ -1,11 +1,25 @@
 import { existsSync } from 'node:fs';
 import type { GroupPhotos } from '../telegram/photos.js';
 import fastifyStatic from '@fastify/static';
-import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { AuthError, type AuthService } from '../auth/service.js';
 import type { LobbyHub } from '../lobby/hub.js';
 import type { MatchPort } from '../match/runner.js';
+import { RateLimiter, type RateLimitRule } from './rateLimit.js';
 import { registerLobbySocket, type LobbySocketOptions } from './ws.js';
+
+/**
+ * Per-client-address limits of the HTTP API, per minute. Generous on purpose: many players share one
+ * address behind a mobile carrier's NAT, and the client calls /api/group-photo once per group.
+ */
+export type RateLimitName = 'auth' | 'hub' | 'me' | 'photo';
+
+export const DEFAULT_RATE_LIMITS: Record<RateLimitName, RateLimitRule> = {
+  auth: { max: 30, windowMs: 60_000 },
+  hub: { max: 30, windowMs: 60_000 },
+  me: { max: 60, windowMs: 60_000 },
+  photo: { max: 120, windowMs: 60_000 },
+};
 
 export interface ServerDeps {
   auth: AuthService;
@@ -14,6 +28,14 @@ export interface ServerDeps {
   groupPhotos?: GroupPhotos;
   publicDir: string;
   logger?: boolean;
+  /**
+   * Which peers' X-Forwarded-For header to believe (Fastify's `trustProxy`). Behind a reverse proxy on
+   * the same host use 'loopback', otherwise every request appears to come from 127.0.0.1 and the
+   * per-address limits below lump all players together. Never `true`: any client could then spoof it.
+   */
+  trustProxy?: boolean | string;
+  /** Overrides for the HTTP rate limits (tests). */
+  rateLimits?: Partial<Record<RateLimitName, RateLimitRule>>;
   /** Overrides for WebSocket timings (tests). */
   socket?: Pick<LobbySocketOptions, 'helloTimeoutMs' | 'heartbeatMs' | 'maxMessagesPerSec'>;
 }
@@ -27,10 +49,26 @@ function bearerToken(header: string | undefined): string {
 export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   const app = Fastify({
     logger: deps.logger ?? false,
+    trustProxy: deps.trustProxy ?? false,
     bodyLimit: 16 * 1024,
     // Strict validation: no type coercion and no silently dropped extra fields.
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
   });
+
+  const limiter = new RateLimiter();
+  const sweeper = setInterval(() => limiter.sweep(), 60_000);
+  sweeper.unref();
+  app.addHook('onClose', async () => clearInterval(sweeper));
+
+  const rules = { ...DEFAULT_RATE_LIMITS, ...deps.rateLimits };
+  /** An onRequest hook, so a flood is refused before the body is parsed or any query runs. */
+  const limit =
+    (name: RateLimitName) =>
+    async (req: FastifyRequest, reply: FastifyReply) => {
+      const wait = limiter.check(`${name}:${req.ip}`, rules[name]);
+      if (wait === 0) return;
+      return reply.code(429).header('retry-after', String(wait)).send({ error: 'rate_limited' });
+    };
 
   app.setErrorHandler((err: FastifyError, req, reply) => {
     if (err instanceof AuthError) return reply.code(err.status).send({ error: err.code });
@@ -44,6 +82,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   app.post<{ Body: { initData: string; room?: string } }>(
     '/api/auth',
     {
+      onRequest: limit('auth'),
       schema: {
         body: {
           type: 'object',
@@ -62,7 +101,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   // Group avatar. The room id is not secret to group members, and the photo is public chat data.
   app.get<{ Params: { publicId: string } }>(
     '/api/group-photo/:publicId',
-    { schema: { params: { type: 'object', properties: { publicId: { type: 'string', pattern: '^[A-Za-z0-9_-]{6,64}$' } } } } },
+    { onRequest: limit('photo'), schema: { params: { type: 'object', properties: { publicId: { type: 'string', pattern: '^[A-Za-z0-9_-]{6,64}$' } } } } },
     async (req, reply) => {
       const photo = await deps.groupPhotos?.get(req.params.publicId);
       // 204 rather than 404: a group without a photo is normal and should not log a browser error.
@@ -79,6 +118,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
   app.post<{ Body: { initData: string } }>(
     '/api/hub',
     {
+      onRequest: limit('hub'),
       schema: {
         body: {
           type: 'object',
@@ -91,12 +131,12 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     async (req) => deps.auth.hub(req.body.initData),
   );
 
-  app.get('/api/me', async (req) => {
+  app.get('/api/me', { onRequest: limit('me') }, async (req) => {
     const claims = deps.auth.verifyToken(bearerToken(req.headers.authorization));
     return deps.auth.profile(claims);
   });
 
-  app.get('/api/leaderboard', async (req) => {
+  app.get('/api/leaderboard', { onRequest: limit('me') }, async (req) => {
     const claims = deps.auth.verifyToken(bearerToken(req.headers.authorization));
     return { players: await deps.auth.leaderboard(claims) };
   });

@@ -51,7 +51,12 @@ DATABASE_URL=postgres://mingly:<password>@localhost:5432/mingly
 SESSION_SECRET=<openssl rand -hex 32>
 PORT=3000
 HOST=127.0.0.1
+ADMIN_ID=<your Telegram user id>   # optional: enables /stats for you in a private chat with the bot
 ```
+
+The HTTP API limits requests per client address and reads that address from Caddy's `X-Forwarded-For`
+(`TRUST_PROXY`, default `loopback`, which is right for Caddy on the same host). If the server is ever
+reached directly instead, set `TRUST_PROXY=false`.
 
 Then `chmod 600 .env`, `npm ci`, `npm run build`.
 
@@ -73,20 +78,28 @@ echo 'mingly ALL=(root) NOPASSWD: /usr/bin/systemctl restart mingly' | sudo tee 
 sudo chmod 440 /etc/sudoers.d/mingly
 ```
 
-Caddy: put your domain into `deploy/Caddyfile`, copy it to `/etc/caddy/Caddyfile`, then
+Caddy: put your domain into `deploy/Caddyfile`, copy it to `/etc/caddy/Caddyfile`, run `caddy validate --config /etc/caddy/Caddyfile`, then
 `sudo systemctl reload caddy`. Check `https://<domain>/health`.
+
+The Caddyfile also sets security headers, including a Content-Security-Policy. After the first deployment open the
+Mini App from Telegram (and once in Telegram Web) and look at the browser console for "Content Security Policy"
+errors; if something is blocked, either extend the policy or rename the header to `Content-Security-Policy-Report-Only`
+while you fix it. Check the result at <https://securityheaders.com>.
 
 ## 5. Telegram
 
 In @BotFather open `/myapps`, select the Mini App and set the Web App URL to `https://<domain>`.
+The privacy policy is served at `https://<domain>/privacy.html` (Russian) and `/privacy.en.html` (English); put the
+link and a contact for data requests into the bot's description (`/setdescription`) or About text.
 Add the bot to the group as an administrator; a group admin sends `/room`.
 
 ## Updating by hand
 
 `/opt/mingly/deploy/deploy.sh` as the application user. It makes a backup, pulls, installs, builds,
-restarts and checks `/health`. A failed build leaves the running version untouched; a version that does
-not start fails the script with a pointer to the logs. Running matches survive a restart (they are
-restored from the database), but players are disconnected for a few seconds.
+restarts and checks `/health`. If the build fails or the new version does not come up, the script puts the
+previous commit back, rebuilds, restarts and exits with an error (so a GitHub Actions deployment turns red).
+Migrations are not reverted by a rollback; the backup made at the start is in `backups/`.
+Running matches survive a restart (they are restored from the database), but players are disconnected for a few seconds.
 
 ## Automatic deployment (GitHub Actions)
 
