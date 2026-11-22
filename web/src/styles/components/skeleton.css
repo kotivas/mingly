@@ -96,23 +96,24 @@
   height: 12px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sk::after,
-  .skeleton::after {
-    animation: none;
-    display: none;
-  }
+/* Simplified animations: chosen in Settings, or the system's reduce-motion setting when nothing is chosen
+   (lib/preferences.js sets data-motion on <html>). */
+:root[data-motion='reduced'] .sk::after,
+:root[data-motion='reduced'] .skeleton::after {
+  animation: none;
+  display: none;
 }
 
 [hidden] {
   display: none !important;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  button,
-  .tab,
-  .seg-thumb,
-  .list > li.tappable {
-    transition: none;
-  }
+/* Simplified animations: chosen in Settings, or the system's reduce-motion setting when nothing is chosen
+   (lib/preferences.js sets data-motion on <html>). */
+:root[data-motion='reduced'] button,
+:root[data-motion='reduced'] .tab,
+:root[data-motion='reduced'] .seg-thumb,
+:root[data-motion='reduced'] .list > li.tappable {
+  transition: none;
 }
+

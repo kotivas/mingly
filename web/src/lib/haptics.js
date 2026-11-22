@@ -1,8 +1,12 @@
-// Telegram haptic feedback. Every call is optional: older clients and browsers have none.
+// Telegram haptic feedback. Every call is optional: older clients and browsers have none, and the
+// user can switch vibration off in Settings.
+
+import { hapticsEnabled } from './preferences.js';
 
 const h = () => window.Telegram?.WebApp?.HapticFeedback;
 
 function safe(fn) {
+  if (!hapticsEnabled()) return;
   try {
     fn();
   } catch {

@@ -58,9 +58,25 @@ export function bindSegmented(box, value, onChange) {
       if (box.style.getPropertyValue('--i') === String(i)) return;
       box.style.setProperty('--i', String(i));
       buttons.forEach((b, j) => b.setAttribute('aria-checked', String(j === i)));
-      haptic.select();
       onChange(btn.dataset.value);
+      haptic.select();
     });
+  });
+}
+
+/**
+ * A toggle switch written in HTML: `.switch` with a `.switch-thumb`.
+ * Returns nothing; `onChange(checked)` is called when the switch is toggled.
+ */
+export function bindSwitch(box, value, onChange) {
+  box.setAttribute('aria-checked', String(Boolean(value)));
+
+  box.addEventListener('click', () => {
+    const checked = box.getAttribute('aria-checked') !== 'true';
+
+    box.setAttribute('aria-checked', String(checked));
+    onChange(checked);
+    haptic.select();
   });
 }
 

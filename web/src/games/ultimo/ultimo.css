@@ -607,17 +607,18 @@ button.ul-sw {
 .ul-bump { animation: ul-bump 0.3s var(--spring); }
 
 /* Decorative motion off; the turn ring stays because it is information, not decoration. */
-@media (prefers-reduced-motion: reduce) {
-  .ul-bump,
-  .ul-deck.hint,
-  .ul-play .ul-card,
-  .ul-hand .ul-card.ul-in,
-  .ul-hand .ul-card.ul-deal {
-    animation: none;
-  }
-
-  .ul-hand .ul-card,
-  .ul-disc {
-    transition: none;
-  }
+/* Simplified animations: chosen in Settings, or the system's reduce-motion setting when nothing is chosen
+   (lib/preferences.js sets data-motion on <html>). */
+:root[data-motion='reduced'] .ul-bump,
+:root[data-motion='reduced'] .ul-deck.hint,
+:root[data-motion='reduced'] .ul-play .ul-card,
+:root[data-motion='reduced'] .ul-hand .ul-card.ul-in,
+:root[data-motion='reduced'] .ul-hand .ul-card.ul-deal {
+  animation: none;
 }
+
+:root[data-motion='reduced'] .ul-hand .ul-card,
+:root[data-motion='reduced'] .ul-disc {
+  transition: none;
+}
+

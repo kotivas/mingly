@@ -3,9 +3,14 @@
   <header class="head">
     <h1 data-i18n="tab.settings"></h1>
   </header>
+
+  <!-- Appearance -->
   <ul class="list settings">
+
     <li>
-      <span class="icon-tile"><i data-icon="sun-moon" data-size="18"></i></span>
+      <span class="icon-tile icon-theme">
+        <i data-icon="sun-moon" data-size="18"></i>
+      </span>
       <div class="row-main">
         <div data-i18n="settings.theme"></div>
         <div class="row-sub" data-ref="themeSub"></div>
@@ -23,16 +28,160 @@
         </button>
       </div>
     </li>
+
     <li>
-      <span class="icon-tile"><i data-icon="languages" data-size="18"></i></span>
+      <span class="icon-tile icon-language">
+        <i data-icon="languages" data-size="18"></i>
+      </span>
       <div class="row-main">
         <div data-i18n="settings.language"></div>
       </div>
       <div class="seg" role="radiogroup" data-ref="languageSeg">
         <span class="seg-thumb"></span>
-        <button class="seg-btn" type="button" role="radio" data-value="ru"><span>Русский</span></button>
-        <button class="seg-btn" type="button" role="radio" data-value="en"><span>English</span></button>
+        <button class="seg-btn" type="button" role="radio" data-value="ru">
+          <span>Русский</span>
+        </button>
+        <button class="seg-btn" type="button" role="radio" data-value="en">
+          <span>English</span>
+        </button>
       </div>
     </li>
+
   </ul>
+
+  <!-- Interaction -->
+  <ul class="list settings">
+
+    <li>
+      <span class="icon-tile icon-vibrate">
+        <i data-icon="vibrate" data-size="18"></i>
+      </span>
+      <div class="row-main">
+        <div data-i18n="settings.haptics"></div>
+      </div>
+      <div class="switch" role="button" tabindex="0" data-ref="hapticsSwitch">
+        <span class="switch-thumb"></span>
+      </div>
+    </li>
+
+    <li>
+      <span class="icon-tile icon-motion">
+        <i data-icon="sparkles" data-size="18"></i>
+      </span>
+      <div class="row-main">
+        <div data-i18n="settings.motion"></div>
+      </div>
+      <div class="switch" role="button" tabindex="0" data-ref="motionSwitch">
+        <span class="switch-thumb"></span>
+      </div>
+    </li>
+
+  </ul>
+
+  <footer class="settings-footer">
+    <div class="settings-footer-brand">Mingly</div>
+    <div class="settings-footer-version">2026 by KTVS</div>
+  </footer>
 </div>
+
+<style>
+  /* Settings lists ---------------------------------------------------- */
+
+  .list.settings>li {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    min-height: 60px;
+  }
+
+  .list.settings .row-main {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+
+  .list.settings .seg {
+    flex: none;
+    margin-left: auto;
+    max-width: 100%;
+  }
+
+  .list.settings .seg:not(.icons) .seg-btn {
+    padding: 0 6px;
+  }
+
+  .list.settings>li+li::before {
+    left: 58px;
+  }
+
+  .list.settings+.list.settings {
+    margin-top: 8px;
+  }
+
+  /* Icon tiles -------------------------------------------------------- */
+
+  .icon-tile {
+    --tile-color: #888;
+
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+
+    color: var(--on-accent);
+
+    background:
+      radial-gradient(ellipse at 50% 0%,
+        rgba(255, 255, 255, 0.2),
+        transparent 85%),
+      var(--tile-color);
+
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.15),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.04);
+  }
+
+  .icon-theme {
+    --tile-color: #343F3E;
+  }
+
+  .icon-vibrate {
+    --tile-color: #1b5299;
+  }
+
+  .icon-motion {
+    --tile-color: #e63946;
+  }
+
+  .icon-language {
+    --tile-color: #7b287d;
+  }
+
+  /* Footer ------------------------------------------------------------ */
+
+  .settings-footer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    padding: 40px 16px calc(24px + var(--safe-bottom));
+
+    color: var(--hint);
+    text-align: center;
+  }
+
+  .settings-footer-brand {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+  }
+
+  .settings-footer-version {
+    margin-top: 3px;
+    font-size: 11px;
+    opacity: 0.65;
+    font-variant-numeric: tabular-nums;
+  }
+</style>

@@ -430,11 +430,12 @@
   animation: bj-pop 0.3s var(--spring);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .bj-card.deal,
-  .bj-card.flip,
-  .bj-total.pop,
-  .bj-mytotal.pop {
-    animation: none;
-  }
+/* Simplified animations: chosen in Settings, or the system's reduce-motion setting when nothing is chosen
+   (lib/preferences.js sets data-motion on <html>). */
+:root[data-motion='reduced'] .bj-card.deal,
+:root[data-motion='reduced'] .bj-card.flip,
+:root[data-motion='reduced'] .bj-total.pop,
+:root[data-motion='reduced'] .bj-mytotal.pop {
+  animation: none;
 }
+

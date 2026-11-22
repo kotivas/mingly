@@ -1,21 +1,14 @@
 /* Platform styles. The order is the cascade order: later files may override earlier ones.
    Game styles are imported next to each game (games/index.js), after this file. */
 
-@import './tokens.css';
-@import './base.css';
-@import './components/header.css';
-@import './components/avatar.css';
-@import './components/list.css';
-@import './screens/profile.css';
-@import './components/button.css';
-@import './components/floating.css';
-@import './components/list-tappable.css';
-@import './components/crown.css';
-@import './screens/vote.css';
-@import './screens/room.css';
-@import './screens/settings.css';
-@import './components/segmented.css';
-@import './components/state.css';
-@import './components/skeleton.css';
-@import './components/end.css';
-@import './screens/match.css';
+@import "./tokens.css";
+@import "./base.css";
+@import "./components/header.css";
+@import "./components/avatar.css";
+@import "./components/list.css";
+@import "./components/controls.css";
+@import "./components/floating.css";
+@import "./components/crown.css";
+@import "./components/state.css";
+@import "./components/skeleton.css";
+@import "./components/end.css";

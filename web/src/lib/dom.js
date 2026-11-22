@@ -8,12 +8,14 @@
 
 import { t } from './i18n.js';
 import { icon } from './icons.js';
+import { reduceMotion } from './preferences.js';
 
 // Spring-like ease with a small overshoot, and a plain decelerating ease for fades.
 export const SPRING = 'cubic-bezier(0.32, 1.28, 0.5, 1)';
 export const EASE_OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 
-export const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Animations skipped when the user chose simplified ones, or the system asks for less motion.
+export { reduceMotion };
 
 /** Apply `data-i18n` and `data-i18n-label` below `root`; safe to call again after a language change. */
 export function translate(root) {

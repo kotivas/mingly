@@ -39,14 +39,13 @@ export function renderHub() {
   r.figureLabel.textContent = noRating ? t('profile.average.empty') : t('profile.average');
 
   if (groups.length > 0) {
-    r.groupCount.textContent = t('profile.groupCount', { n: groups.length });
     r.empty.remove();
     for (const item of groups) r.groups.append(groupRow(item));
   } else {
-    r.standing.remove();
     r.groupsTitle.remove();
     r.groups.remove();
   }
+
   ui.views.profile.replaceChildren(screen);
 }
 

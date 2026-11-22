@@ -19,24 +19,33 @@
   --ready: #1d7f3c;
 
   /* Floating layer (tab bar): translucent glass over the content. */
-  --glass: rgba(255, 255, 255, 0.72);
-  --glass-line: rgba(60, 60, 67, 0.14);
-  --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.16);
+  --glass: rgba(255, 255, 255, 0.58);
+  /* --glass-line: rgba(60, 60, 67, 0.18); */
+  --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
 
   /* Tonal avatar colors, driven by a per-user hue. */
   --av-bg: 62% 90%;
   --av-ink: 50% 28%;
 
   /* System bars: the larger of the browser inset and Telegram's own, plus Telegram's header in fullscreen. */
-  --safe-top: calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
-  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+  --safe-top: calc(
+    max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) +
+      var(--tg-content-safe-area-inset-top, 0px)
+  );
+  --safe-bottom: max(
+    env(safe-area-inset-bottom, 0px),
+    var(--tg-safe-area-inset-bottom, 0px)
+  );
 
+  --blur: blur(16px) saturate(140%);
   --radius: 12px;
   --spring: cubic-bezier(0.32, 1.28, 0.5, 1);
-  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  --font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI",
+    Roboto, sans-serif;
 }
 
-:root[data-theme='dark'] {
+:root[data-theme="dark"] {
   color-scheme: dark;
 
   --ground: #000000;
@@ -50,9 +59,9 @@
   --accent-text: #fb7185;
   --accent-tint: rgba(251, 113, 133, 0.16);
   --ready: #30d158;
-  --glass: rgba(34, 34, 36, 0.72);
-  --glass-line: rgba(255, 255, 255, 0.1);
-  --glass-shadow: 0 10px 32px rgba(0, 0, 0, 0.5);
+  --glass: rgba(34, 34, 36, 0.62);
+  --glass-line: rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
   --av-bg: 38% 26%;
   --av-ink: 70% 82%;
 }

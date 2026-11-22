@@ -1,3 +1,4 @@
+
 /* Grouped lists ------------------------------------------------------ */
 
 .sect {
@@ -10,12 +11,22 @@
 
 .group,
 .list {
+  --separator-inset: 68px;
+
   margin: 0;
   padding: 0;
   list-style: none;
   background: var(--surface);
   border-radius: var(--radius);
   overflow: hidden;
+}
+
+.list.groups {
+  --separator-inset: 80px;
+}
+
+.list.leaders {
+  --separator-inset: 96px;
 }
 
 .list > li {
@@ -27,26 +38,17 @@
   padding: 8px 16px;
 }
 
-/* Hairline between rows, inset to the text like iOS. */
 .list > li + li::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   right: 0;
-  left: 68px;
+  left: var(--separator-inset);
   border-top: 0.5px solid var(--line);
 }
 
-.list.groups > li + li::before {
-  left: 80px;
-}
-
-.list.leaders > li + li::before {
-  left: 96px;
-}
-
 .list > li.offline {
-  opacity: 0.55;
+  color: var(--hint);
 }
 
 .list > li.me {
@@ -59,7 +61,7 @@
 }
 
 .row-title {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .row-title .note {
@@ -126,4 +128,39 @@ li.me .rank {
   margin: 8px 16px 0;
   font-size: 13px;
   color: var(--hint);
+}
+
+.list > li.tappable {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.list > li.tappable:active {
+  background: var(--fill);
+}
+
+.list > li.me.tappable:active {
+  background: var(--accent-tint);
+}
+
+.list > li.tappable:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
+}
+
+.list > li > .icon {
+  flex: none;
+  margin-left: -4px;
+  color: var(--hint);
+  opacity: 0.7;
+}
+
+@media (hover: hover) {
+  .list > li.tappable:hover {
+    background: var(--fill);
+  }
+
+  .list > li.me.tappable:hover {
+    background: var(--accent-tint);
+  }
 }

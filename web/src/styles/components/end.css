@@ -115,9 +115,10 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .end,
-  .end-card {
-    animation: none;
-  }
+/* Simplified animations: chosen in Settings, or the system's reduce-motion setting when nothing is chosen
+   (lib/preferences.js sets data-motion on <html>). */
+:root[data-motion='reduced'] .end,
+:root[data-motion='reduced'] .end-card {
+  animation: none;
 }
+

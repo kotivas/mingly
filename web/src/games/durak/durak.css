@@ -550,18 +550,18 @@ button.dk-card {
 .dk-bump { animation: dk-bump 0.3s var(--spring); }
 
 /* Decorative motion off; the turn ring stays because it is information, not decoration. */
-@media (prefers-reduced-motion: reduce) {
-  .dk-bump,
-  .dk-pair.open > .dk-card:first-child,
-  .dk-field .dk-card.dk-play,
-  .dk-hand .dk-card.dk-in,
-  .dk-hand .dk-card.dk-deal {
-    animation: none;
-  }
+/* Simplified animations: chosen in Settings, or the system's reduce-motion setting when nothing is chosen
+   (lib/preferences.js sets data-motion on <html>). */
+:root[data-motion='reduced'] .dk-bump,
+:root[data-motion='reduced'] .dk-pair.open > .dk-card:first-child,
+:root[data-motion='reduced'] .dk-field .dk-card.dk-play,
+:root[data-motion='reduced'] .dk-hand .dk-card.dk-in,
+:root[data-motion='reduced'] .dk-hand .dk-card.dk-deal {
+  animation: none;
+}
 
-  .dk-hand .dk-card {
-    transition: none;
-  }
+:root[data-motion='reduced'] .dk-hand .dk-card {
+  transition: none;
 }
 
 /* Selecting cards to play together, and picking which open card to beat ------------------ */

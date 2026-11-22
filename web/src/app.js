@@ -6,6 +6,7 @@ import { page, translate } from './lib/dom.js';
 import { stateBox } from './lib/components.js';
 import { t, initLang } from './lib/i18n.js';
 import { applyTheme, storedThemeMode, followDevice } from './lib/theme.js';
+import { initPreferences } from './lib/preferences.js';
 import { telegram } from './lib/telegram.js';
 import { state, ui, g } from './state.js';
 import { connect } from './socket.js';
@@ -55,6 +56,7 @@ function fit() {
 
 export async function main() {
   const tg = telegram();
+  initPreferences();
   applyTheme(storedThemeMode());
   tg?.onEvent?.('themeChanged', followDevice);
   initLang(tg?.initDataUnsafe?.user?.language_code);
