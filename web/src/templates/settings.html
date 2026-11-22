@@ -80,7 +80,13 @@
 
   <footer class="settings-footer">
     <div class="settings-footer-brand">Mingly</div>
-    <div class="settings-footer-version">2026 by KTVS</div>
+    <div class="settings-footer-author">2026 ·
+      <a class="settings-footer-link" href="https://t.me/nekotivas" target="_blank" rel="noopener noreferrer">
+        by kotivas
+      </a>
+    </div>
+    <div class="settings-footer-version">%VITE_APP_VERSION% (%VITE_APP_COMMIT%)</div>
+
   </footer>
 </div>
 
@@ -178,10 +184,23 @@
     letter-spacing: -0.2px;
   }
 
+  .settings-footer-author {
+    margin-top: 3px;
+    font-size: 11px;
+    opacity: 0.65;
+    font-variant-numeric: tabular-nums;
+  }
+
   .settings-footer-version {
     margin-top: 3px;
     font-size: 11px;
     opacity: 0.65;
     font-variant-numeric: tabular-nums;
+  }
+
+  .settings-footer-link {
+    color: var(--hint);
+    text-decoration: none;
+    cursor: pointer;
   }
 </style>

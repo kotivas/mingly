@@ -7,6 +7,10 @@ cd "$(dirname "$0")/.."
 ./deploy/backup.sh
 git pull --ff-only
 npm ci
+
+export VITE_APP_VERSION="$(node -p "require('./package.json').version")"
+export VITE_APP_COMMIT="$(git rev-parse --short HEAD)"
+
 npm run build
 sudo systemctl restart mingly
 
@@ -18,7 +22,7 @@ if [ -f .env ]; then
 fi
 for _ in $(seq 1 20); do
   if curl -fsS "http://127.0.0.1:${port}/health" > /dev/null 2>&1; then
-    echo "Deployed $(git rev-parse --short HEAD)"
+    echo "Deployed ${VITE_APP_VERSION} (${VITE_APP_COMMIT})"
     exit 0
   fi
   sleep 1
