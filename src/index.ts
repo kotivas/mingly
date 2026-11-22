@@ -24,13 +24,6 @@ if (applied.length) console.log(`Applied migrations: ${applied.join(', ')}`);
 // Shared by the bot (admin checks) and the auth service (membership checks).
 const api = new Api(config.botToken);
 const members = grammyMemberLookup(api);
-const bot = createBot({
-  token: config.botToken,
-  miniAppShortName: config.miniAppShortName,
-  pool,
-  members,
-});
-
 const auth = new AuthService({
   pool,
   members,
@@ -66,6 +59,15 @@ const runner = new MatchRunner({ pool, hub, games, rate: applyMatchRating, start
 // Resume matches that were running when the server stopped, before anyone can connect.
 const restored = await runner.recover();
 if (restored) console.log(`Restored ${restored} running match(es)`);
+
+const bot = createBot({
+  token: config.botToken,
+  miniAppShortName: config.miniAppShortName,
+  pool,
+  members,
+  adminTelegramId: config.adminTelegramId,
+  activeGames: () => runner.activeCount(),
+});
 
 const sweeper = setInterval(() => hub.sweep(), 1000);
 sweeper.unref();
@@ -103,6 +105,15 @@ bot.api
     scope: { type: 'all_group_chats' },
   })
   .catch((err) => console.error('setMyCommands failed:', err));
+
+// /stats is shown in the command menu of the admin's private chat only.
+if (config.adminTelegramId !== null) {
+  bot.api
+    .setMyCommands([{ command: 'stats', description: 'Bot statistics' }], {
+      scope: { type: 'chat', chat_id: config.adminTelegramId },
+    })
+    .catch((err) => console.error('setMyCommands (admin) failed:', err));
+}
 
 try {
   await bot.start({

@@ -13,6 +13,13 @@ describe('loadConfig', () => {
     const c = loadConfig(base);
     expect(c.port).toBe(3000);
     expect(c.host).toBe('0.0.0.0');
+    expect(c.adminTelegramId).toBeNull();
+  });
+
+  it('reads and validates ADMIN_ID', () => {
+    expect(loadConfig({ ...base, ADMIN_ID: ' 123456789 ' }).adminTelegramId).toBe(123456789);
+    expect(() => loadConfig({ ...base, ADMIN_ID: 'abc' })).toThrow(/ADMIN_ID/);
+    expect(() => loadConfig({ ...base, ADMIN_ID: '-100123' })).toThrow(/ADMIN_ID/);
   });
 
   it('reads host and port from the environment', () => {

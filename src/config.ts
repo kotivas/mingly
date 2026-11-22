@@ -13,6 +13,8 @@ export interface Config {
    * whose availability is `test`.
    */
   testGroupChatId: number | null;
+  /** Telegram user id allowed to use /stats in a private chat with the bot (ADMIN_ID), or null = disabled. */
+  adminTelegramId: number | null;
 }
 
 function required(env: NodeJS.ProcessEnv, key: string): string {
@@ -42,6 +44,17 @@ function optionalChatId(env: NodeJS.ProcessEnv, key: string): number | null {
   return value;
 }
 
+/** A Telegram user id: a positive integer. */
+function optionalUserId(env: NodeJS.ProcessEnv, key: string): number | null {
+  const raw = env[key]?.trim();
+  if (!raw) return null;
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value === 0) {
+    throw new Error(`Env var ${key} must be a Telegram user id, e.g. 123456789`);
+  }
+  return value;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const miniAppShortName = required(env, 'MINI_APP_SHORT_NAME');
   if (!/^[A-Za-z0-9_]{3,}$/.test(miniAppShortName)) {
@@ -63,5 +76,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: positiveInt(env, 'PORT', 3000),
     host: env.HOST?.trim() || '0.0.0.0',
     testGroupChatId: optionalChatId(env, 'TEST_GROUP_ID'),
+    adminTelegramId: optionalUserId(env, 'ADMIN_ID'),
   };
 }

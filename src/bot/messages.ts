@@ -7,4 +7,6 @@ export const MSG = {
   addedToGroup: 'Чтобы создать игровую комнату, отправьте /room.',
   playButton: 'Играть',
   addToGroupButton: 'Добавить в группу',
+  stats: (s: { users: number; groups: number; activeGames: number }) =>
+    `Users: ${s.users}\nGroups: ${s.groups}\nActive Games: ${s.activeGames}`,
 } as const;

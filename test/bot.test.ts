@@ -11,6 +11,8 @@ const BOT_ID = 777;
 const CHAT = -1001111111111;
 const ADMIN = 10;
 const USER = 11;
+const OWNER = 99;
+let activeGames = 0;
 
 const botInfo = {
   id: BOT_ID,
@@ -48,11 +50,14 @@ describe.skipIf(!TEST_DATABASE_URL)('bot (postgres)', () => {
       .set(CHAT, USER, 'member')
       .set(CHAT, BOT_ID, 'administrator');
     calls = [];
+    activeGames = 0;
     bot = createBot({
       token: '123456:TEST-TOKEN',
       miniAppShortName: 'play',
       pool: db.pool,
       members,
+      adminTelegramId: OWNER,
+      activeGames: () => activeGames,
       botInfo,
     });
     // Intercept every outgoing Telegram API call.
@@ -203,5 +208,36 @@ describe.skipIf(!TEST_DATABASE_URL)('bot (postgres)', () => {
     await bot.handleUpdate(memberUpdate('member', 'left'));
     await bot.handleUpdate(memberUpdate('left', 'member', 'channel'));
     expect(sent()).toHaveLength(1);
+  });
+
+  describe('/stats', () => {
+    const stats = (from: number, type: 'private' | 'supergroup' = 'private') =>
+      command({ from, chatId: type === 'private' ? from : CHAT, type, text: '/stats' });
+
+    it('replies to the admin in a private chat with users, groups and active games', async () => {
+      await db.pool.query(
+        `INSERT INTO users (telegram_id, first_name) VALUES (1, 'A'), (2, 'B'), (3, 'C')`,
+      );
+      await db.pool.query(
+        `INSERT INTO groups (public_id, telegram_chat_id, title) VALUES ('g1', -1, 'G1'), ('g2', -2, 'G2')`,
+      );
+      activeGames = 4;
+
+      await bot.handleUpdate(stats(OWNER));
+
+      expect(sent()).toHaveLength(1);
+      expect(sent()[0]!.payload.text).toBe(MSG.stats({ users: 3, groups: 2, activeGames: 4 }));
+    });
+
+    it('ignores everyone except the admin', async () => {
+      await bot.handleUpdate(stats(USER));
+      await bot.handleUpdate(stats(ADMIN)); // a group admin is not the bot admin
+      expect(sent()).toHaveLength(0);
+    });
+
+    it('ignores the admin in a group chat', async () => {
+      await bot.handleUpdate(stats(OWNER, 'supergroup'));
+      expect(sent()).toHaveLength(0);
+    });
   });
 });

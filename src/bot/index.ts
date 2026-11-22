@@ -2,6 +2,8 @@ import { Bot, InlineKeyboard, type Context } from 'grammy';
 import type { UserFromGetMe } from 'grammy/types';
 import type pg from 'pg';
 import {
+  countGroups,
+  countUsers,
   findGroupByChatId,
   migrateGroupChatId,
   updateGroupTitle,
@@ -15,6 +17,10 @@ export interface BotDeps {
   miniAppShortName: string;
   pool: pg.Pool;
   members: ChatMemberLookup;
+  /** Telegram user id allowed to use /stats; null disables the command. */
+  adminTelegramId?: number | null;
+  /** Number of matches running right now. */
+  activeGames?: () => number;
   /** Pre-filled bot info; skips the getMe call on startup (used in tests). */
   botInfo?: UserFromGetMe;
 }
@@ -81,6 +87,14 @@ export function createBot(deps: BotDeps): Bot {
   bot.command('room', handleRoom);
   bot.command('start', async (ctx) => {
     if (ctx.chat.type === 'private') await handleRoom(ctx);
+  });
+
+  // Admin statistics: private chat only, silently ignored for everyone else.
+  bot.command('stats', async (ctx) => {
+    if (ctx.chat.type !== 'private') return;
+    if (deps.adminTelegramId == null || ctx.from?.id !== deps.adminTelegramId) return;
+    const [users, groups] = await Promise.all([countUsers(deps.pool), countGroups(deps.pool)]);
+    await ctx.reply(MSG.stats({ users, groups, activeGames: deps.activeGames?.() ?? 0 }));
   });
 
   // Group upgraded to a supergroup: the chat id changes, keep the room.

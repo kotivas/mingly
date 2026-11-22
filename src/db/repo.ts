@@ -237,3 +237,14 @@ export async function loadProfile(
     member: toMember(r),
   };
 }
+
+/** Totals for the admin /stats command. */
+export async function countUsers(db: Db): Promise<number> {
+  const { rows } = await db.query('SELECT count(*)::bigint AS n FROM users');
+  return rows[0].n;
+}
+
+export async function countGroups(db: Db): Promise<number> {
+  const { rows } = await db.query('SELECT count(*)::bigint AS n FROM groups');
+  return rows[0].n;
+}
