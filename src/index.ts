@@ -1,6 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { Api } from 'grammy';
 import { AuthService } from './auth/service.js';
+import { createInviteSender } from './bot/invites.js';
+import { InviteService } from './invites/service.js';
 import { createBot } from './bot/index.js';
 import { loadConfig } from './config.js';
 import { runMigrations } from './db/migrate.js';
@@ -69,6 +71,15 @@ const bot = createBot({
   activeGames: () => runner.activeCount(),
 });
 
+const invites = new InviteService({
+  pool,
+  members,
+  sender: createInviteSender(api, { miniAppShortName: config.miniAppShortName }),
+  cooldownSec: config.inviteCooldownSec,
+  maxPerPeriod: config.inviteMaxPerPeriod,
+  onError: (err) => console.error('Invitation failed', err),
+});
+
 const sweeper = setInterval(() => hub.sweep(), 1000);
 sweeper.unref();
 
@@ -76,6 +87,7 @@ const app = await buildServer({
   auth,
   hub,
   matches: runner,
+  invites,
   groupPhotos: createGroupPhotos({ pool, api, botToken: config.botToken, log: (message) => console.warn(message) }),
   publicDir: fileURLToPath(new URL('../dist/public/', import.meta.url)),
   logger: true,

@@ -10,7 +10,7 @@ import { skeletonRows, stateBox } from './lib/components.js';
 import { postJson } from './lib/api.js';
 import { t } from './lib/i18n.js';
 import * as haptic from './lib/haptics.js';
-import { telegram } from './lib/telegram.js';
+import { telegram, askWriteAccessOnce } from './lib/telegram.js';
 import { state, ui, g } from './state.js';
 import { connect } from './socket.js';
 import { showTab, renderTabbar, updateBar } from './screens/shell.js';
@@ -135,6 +135,7 @@ export async function openGroup(publicId, title = '') {
   g.leaders.replaceChildren(...skeletonRows(3, { rank: true, small: true }));
   connect();
   enter(g.lobby);
+  askWriteAccessOnce();
 }
 
 export async function login(room) {

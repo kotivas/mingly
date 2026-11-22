@@ -7,6 +7,12 @@ export const MSG = {
   addedToGroup: 'Чтобы создать игровую комнату, отправьте /room.',
   playButton: 'Играть',
   addToGroupButton: 'Добавить в группу',
+  // The invitation goes to the invitee's private chat, in their language.
+  invite: {
+    ru: (name: string, group: string) => `${name} приглашает вас сыграть в «${group}»!`,
+    en: (name: string, group: string) => `${name} invites you to play in “${group}”!`,
+  },
+  inviteJoinButton: { ru: 'Присоединиться', en: 'Join' },
   stats: (s: { users: number; groups: number; activeGames: number }) =>
     `Users: ${s.users}\nGroups: ${s.groups}\nActive Games: ${s.activeGames}`,
 } as const;

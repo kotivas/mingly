@@ -240,4 +240,53 @@ describe.skipIf(!TEST_DATABASE_URL)('bot (postgres)', () => {
       expect(sent()).toHaveLength(0);
     });
   });
+  describe('private-message access (invitations)', () => {
+    const canDm = async (id: number) =>
+      (await db.pool.query('SELECT can_dm FROM users WHERE telegram_id = $1', [id])).rows[0]?.can_dm;
+
+    const privateStatus = (id: number, status: 'member' | 'kicked'): Update =>
+      ({
+        update_id: updateId++,
+        my_chat_member: {
+          chat: { id, type: 'private', first_name: 'P' },
+          from: { id, is_bot: false, first_name: 'P', language_code: 'ru' },
+          date: 0,
+          old_chat_member: { status: status === 'member' ? 'kicked' : 'member', user: { id: BOT_ID, is_bot: true, first_name: 'Mingly' } },
+          new_chat_member: { status, user: { id: BOT_ID, is_bot: true, first_name: 'Mingly' } },
+        },
+      }) as unknown as Update;
+
+    it('Start in a private chat lets the bot write to the user', async () => {
+      await bot.handleUpdate(command({ from: USER, chatId: USER, type: 'private', text: '/start' }));
+      expect(await canDm(USER)).toBe(true);
+    });
+
+    it('a group command does not', async () => {
+      await bot.handleUpdate(command({ from: USER }));
+      expect(await canDm(USER)).toBeUndefined();
+    });
+
+    it('blocking the bot withdraws it, unblocking restores it', async () => {
+      await bot.handleUpdate(privateStatus(USER, 'member'));
+      expect(await canDm(USER)).toBe(true);
+      await bot.handleUpdate(privateStatus(USER, 'kicked'));
+      expect(await canDm(USER)).toBe(false);
+      await bot.handleUpdate(privateStatus(USER, 'member'));
+      expect(await canDm(USER)).toBe(true);
+    });
+
+    it('allowing messages from the Mini App lets the bot write to the user', async () => {
+      await bot.handleUpdate({
+        update_id: updateId++,
+        message: {
+          message_id: 1,
+          date: 0,
+          chat: { id: USER, type: 'private', first_name: 'P' },
+          from: { id: USER, is_bot: false, first_name: 'P' },
+          write_access_allowed: { from_request: true },
+        },
+      } as unknown as Update);
+      expect(await canDm(USER)).toBe(true);
+    });
+  });
 });

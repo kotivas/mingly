@@ -105,17 +105,19 @@ export async function updateGroupTitle(db: Db, chatId: number, title: string): P
 
 export async function upsertUser(db: Db, tg: TelegramUser): Promise<UserRow> {
   const { rows } = await db.query(
-    `INSERT INTO users (telegram_id, first_name, last_name, username, photo_url, language_code)
-     VALUES ($1, $2, $3, $4, $5, $6)
+    `INSERT INTO users (telegram_id, first_name, last_name, username, photo_url, language_code, can_dm)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
      ON CONFLICT (telegram_id) DO UPDATE SET
        first_name = EXCLUDED.first_name,
        last_name = EXCLUDED.last_name,
        username = EXCLUDED.username,
        photo_url = EXCLUDED.photo_url,
        language_code = EXCLUDED.language_code,
+       -- Telegram only ever grants here; a block is recorded by the bot (setCanDm) when it learns of it.
+       can_dm = users.can_dm OR EXCLUDED.can_dm,
        updated_at = now()
      RETURNING ${USER_COLS}`,
-    [tg.id, tg.firstName, tg.lastName, tg.username, tg.photoUrl, tg.languageCode],
+    [tg.id, tg.firstName, tg.lastName, tg.username, tg.photoUrl, tg.languageCode, tg.allowsWriteToPm],
   );
   return toUser(rows[0]);
 }
@@ -247,4 +249,69 @@ export async function countUsers(db: Db): Promise<number> {
 export async function countGroups(db: Db): Promise<number> {
   const { rows } = await db.query('SELECT count(*)::bigint AS n FROM groups');
   return rows[0].n;
+}
+
+/**
+ * Record whether the bot can write to a user in private. Granting creates the user row if the user has
+ * not opened the Mini App yet (the name comes from the bot update); revoking only touches an existing row.
+ */
+export async function setCanDm(
+  db: Db,
+  tg: { id: number; firstName: string; lastName: string | null; username: string | null; languageCode: string | null },
+  canDm: boolean,
+): Promise<void> {
+  if (!canDm) {
+    await db.query('UPDATE users SET can_dm = false, updated_at = now() WHERE telegram_id = $1', [tg.id]);
+    return;
+  }
+  await db.query(
+    `INSERT INTO users (telegram_id, first_name, last_name, username, language_code, can_dm)
+     VALUES ($1, $2, $3, $4, $5, true)
+     ON CONFLICT (telegram_id) DO UPDATE SET can_dm = true, updated_at = now()`,
+    [tg.id, tg.firstName, tg.lastName, tg.username, tg.languageCode],
+  );
+}
+
+export interface InviteCandidate {
+  userId: number;
+  firstName: string;
+  lastName: string | null;
+  username: string | null;
+  photoUrl: string | null;
+  /** Seconds until this person can be invited again; null when they can be invited now. */
+  waitSec: number | null;
+}
+
+/**
+ * The group's members the bot can write to, except `selfId`. Those invited within the last `cooldownSec`
+ * seconds come last and carry the time left.
+ */
+export async function listInviteCandidates(
+  db: Db,
+  groupId: number,
+  selfId: number,
+  cooldownSec: number,
+): Promise<InviteCandidate[]> {
+  const { rows } = await db.query(
+    `SELECT u.id, u.first_name, u.last_name, u.username, u.photo_url,
+            CEIL(EXTRACT(EPOCH FROM (last_invite.at + make_interval(secs => $3) - now())))::int AS wait_sec
+       FROM group_members gm
+       JOIN users u ON u.id = gm.user_id
+       LEFT JOIN LATERAL (
+         SELECT max(i.created_at) AS at FROM invites i
+          WHERE i.group_id = gm.group_id AND i.to_user_id = u.id
+            AND i.created_at > now() - make_interval(secs => $3)
+       ) last_invite ON true
+      WHERE gm.group_id = $1 AND gm.is_active AND u.can_dm AND u.id <> $2
+      ORDER BY (last_invite.at IS NOT NULL), gm.last_seen_at DESC, u.id`,
+    [groupId, selfId, cooldownSec],
+  );
+  return rows.map((r) => ({
+    userId: r.id,
+    firstName: r.first_name,
+    lastName: r.last_name,
+    username: r.username,
+    photoUrl: r.photo_url,
+    waitSec: r.wait_sec === null ? null : Math.max(1, r.wait_sec),
+  }));
 }

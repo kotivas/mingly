@@ -69,6 +69,7 @@ button.secondary.danger {
   background: #34c759;
 }
 
+/* 51x31 is the iOS look; the tappable area is 44px tall. */
 .switch::before {
   content: "";
   position: absolute;

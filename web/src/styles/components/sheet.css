@@ -1,0 +1,167 @@
+/* Sheet (the invitation picker) ------------------------------------------------------------ */
+
+:root {
+  --sheet: var(--ground);
+}
+
+:root[data-theme="dark"] {
+  --sheet: #1c1c1e;
+}
+
+html.sheet-open {
+  overflow: hidden;
+}
+
+.sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 20; /* over the tab bar (10) and the Ready bar (9), under the result message (30) */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.sheet-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 560px);
+  max-height: calc(100dvh - var(--safe-top) - 24px);
+  padding-bottom: var(--safe-bottom);
+  border-radius: 20px 20px 0 0;
+  background: var(--sheet);
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.18);
+}
+
+.sheet-grab {
+  flex: none;
+  width: 36px;
+  height: 5px;
+  margin: 6px auto 0;
+  border-radius: 3px;
+  background: var(--hint);
+  opacity: 0.4;
+}
+
+.sheet-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 4px 20px;
+}
+
+.sheet-head h2 {
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.sheet-close {
+  width: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  background: none;
+  color: var(--accent-text);
+}
+
+.sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 16px 20px;
+}
+
+/* Rows sit on a lighter card than the sheet itself, in both themes. */
+.sheet .list {
+  background: var(--surface);
+}
+
+:root[data-theme="dark"] .sheet .list {
+  background: #2c2c2e;
+}
+
+.sheet-empty {
+  padding: 32px 16px 24px;
+  text-align: center;
+}
+
+.sheet-empty-title {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.sheet-empty p {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.sheet-empty .pill {
+  margin-top: 16px;
+}
+
+/* A small button inside a row. The tappable area is 44px tall, the visible one 32px. */
+.pill {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  min-height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pill::before {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+
+/* Already invited: a quiet label, not a button. */
+.pill.done,
+.pill.done:disabled {
+  padding-right: 0;
+  background: none;
+  color: var(--hint);
+  opacity: 1;
+}
+
+/* The last row of the room's players. */
+.invite-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+.invite-title {
+  color: var(--accent-text);
+  font-weight: 500;
+}
+
+:root[data-motion="reduced"] .sheet,
+:root[data-motion="reduced"] .sheet-dim {
+  animation: none;
+}
+
+/* `display` above would otherwise win over the hidden attribute. */
+.pill[hidden] {
+  display: none;
+}

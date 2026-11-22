@@ -43,6 +43,28 @@ Rules:
 - While a match runs, Ready is rejected. When the match ends (or is aborted) the runner
   returns the room to the lobby with everyone un-readied.
 
+## Invitations
+
+A player can invite group members to the room. The bot sends the invitee a private message,
+"<name> invites you to play in "<group>"!", in the invitee's language, with a **Join** button that
+opens the Mini App in that group's room.
+
+The bot can only write to people who pressed Start, allowed messages from the Mini App
+(`requestWriteAccess`, asked once per device after the room opens), or have not blocked it since.
+This is the `users.can_dm` flag, set from `initData.allows_write_to_pm`, `/start`, the private
+`my_chat_member` update and the `write_access_allowed` service message, and cleared on a block or a
+Telegram 403. Only such group members are offered.
+
+- `GET /api/invite/candidates` (Bearer): `{ cooldownSec, candidates: [{ userId, firstName, lastName,
+  username, photoUrl, waitSec }] }`. `waitSec` is the time left until the person can be invited again
+  (`null` when they can be invited now); invited people are listed last.
+- `POST /api/invite` `{ "userId": 7 }` (Bearer): `{ waitSec }`. Errors: `404 bad_target`,
+  `429 already_invited` (with `waitSec`), `429 invite_limit`, `409 cannot_message`, `502 send_failed`.
+
+One person can be invited to a group once per `INVITE_COOLDOWN_SEC` (default 2 minutes), whoever sends it,
+and one player can send `INVITE_MAX_PER_PERIOD` (default 10) invitations per period. A failed delivery
+does not use up either. The sender must still be a member of the Telegram group.
+
 ## Matches
 
 The runner (`src/match/runner.ts`) drives one match per room through a game module

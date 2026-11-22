@@ -28,10 +28,20 @@ describe('validateInitData', () => {
       username: 'test_user',
       languageCode: 'en',
       photoUrl: null,
+      allowsWriteToPm: false,
     });
     expect(data.startParam).toBe('AbC123_-xYz9');
     expect(data.chatType).toBe('supergroup');
     expect(data.authDate).toBe(NOW);
+  });
+
+  it('reads whether the user allows the bot to write to them', () => {
+    const user = { id: 42, first_name: 'Test' };
+    const allowed = buildInitData({ authDate: NOW, user: { ...user, allows_write_to_pm: true } });
+    expect(validateInitData(allowed, TEST_BOT_TOKEN, OPTS).user.allowsWriteToPm).toBe(true);
+    // Anything but a literal true counts as not allowed.
+    const odd = buildInitData({ authDate: NOW, user: { ...user, allows_write_to_pm: 'yes' } });
+    expect(validateInitData(odd, TEST_BOT_TOKEN, OPTS).user.allowsWriteToPm).toBe(false);
   });
 
   it('accepts data produced by the test signer', () => {

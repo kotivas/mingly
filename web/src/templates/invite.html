@@ -1,0 +1,20 @@
+<!-- Invitation sheet: pick a group member who gets a private message with a button into the room. -->
+<div class="sheet-root" data-ref="root">
+  <div class="sheet-dim" data-ref="dim"></div>
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="invite-title" data-ref="sheet">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <header class="sheet-head">
+      <h2 id="invite-title" data-i18n="invite.title"></h2>
+      <button class="sheet-close" type="button" data-ref="close" data-i18n="invite.done"></button>
+    </header>
+    <div class="sheet-body">
+      <ul class="list invite-list" data-ref="list"></ul>
+      <div class="sheet-empty" data-ref="empty" hidden>
+        <div class="sheet-empty-title" data-ref="emptyTitle"></div>
+        <p class="muted" data-ref="emptyText"></p>
+        <button class="pill" type="button" data-ref="retry" data-i18n="net.retry" hidden></button>
+      </div>
+      <p class="foot" role="status" aria-live="polite" data-ref="note"></p>
+    </div>
+  </section>
+</div>

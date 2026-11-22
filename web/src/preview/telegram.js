@@ -21,6 +21,7 @@ export function installTelegram() {
       requestFullscreen: noop,
       onEvent: noop,
       offEvent: noop,
+      requestWriteAccess: () => console.debug('[preview] requestWriteAccess'),
       setHeaderColor: noop,
       setBackgroundColor: noop,
       setBottomBarColor: noop,

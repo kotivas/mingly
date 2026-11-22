@@ -20,6 +20,10 @@ export interface Config {
    * same host; an address or CIDR list for another proxy; false when the server faces clients directly.
    */
   trustProxy: boolean | string;
+  /** Seconds before the same person can be invited to the same group again (INVITE_COOLDOWN_SEC). */
+  inviteCooldownSec: number;
+  /** Invitations one player may send per cooldown period (INVITE_MAX_PER_PERIOD). */
+  inviteMaxPerPeriod: number;
 }
 
 function required(env: NodeJS.ProcessEnv, key: string): string {
@@ -92,5 +96,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     testGroupChatId: optionalChatId(env, 'TEST_GROUP_ID'),
     adminTelegramId: optionalUserId(env, 'ADMIN_ID'),
     trustProxy: trustProxy(env),
+    inviteCooldownSec: positiveInt(env, 'INVITE_COOLDOWN_SEC', 2 * 60),
+    inviteMaxPerPeriod: positiveInt(env, 'INVITE_MAX_PER_PERIOD', 10),
   };
 }

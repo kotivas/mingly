@@ -123,6 +123,7 @@ describe.skipIf(!TEST_DATABASE_URL)('MatchRunner (postgres)', () => {
         username: null,
         languageCode: null,
         photoUrl: null,
+        allowsWriteToPm: false,
       });
       users.push({ userId: u.id, firstName: u.firstName, lastName: null, username: null, photoUrl: null, tag: null, isAdmin: false });
     }

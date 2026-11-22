@@ -16,6 +16,12 @@ describe('loadConfig', () => {
     expect(c.adminTelegramId).toBeNull();
   });
 
+  it('has two minutes of invite cooldown by default and validates the settings', () => {
+    expect(loadConfig(base)).toMatchObject({ inviteCooldownSec: 120, inviteMaxPerPeriod: 10 });
+    expect(loadConfig({ ...base, INVITE_COOLDOWN_SEC: '600' }).inviteCooldownSec).toBe(600);
+    expect(() => loadConfig({ ...base, INVITE_COOLDOWN_SEC: '0' })).toThrow(/INVITE_COOLDOWN_SEC/);
+  });
+
   it('trusts only loopback proxies unless told otherwise', () => {
     expect(loadConfig(base).trustProxy).toBe('loopback');
     expect(loadConfig({ ...base, TRUST_PROXY: 'false' }).trustProxy).toBe(false);

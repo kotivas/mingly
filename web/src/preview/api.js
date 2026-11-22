@@ -22,6 +22,23 @@ function leaderboardOf(group) {
   return [...others, mine].sort((a, b) => b.rating - a.rating);
 }
 
+// Members the bot could write to in the demo; Grace was invited half a minute ago.
+const INVITABLE = [
+  { userId: 6, firstName: 'Frank', lastName: 'Ortiz', username: 'frank_o', photoUrl: null },
+  { userId: 7, firstName: 'Grace', lastName: null, username: 'grace', photoUrl: null },
+  { userId: 4, firstName: 'Dave', lastName: 'Kim', username: 'dave_k', photoUrl: null },
+  { userId: 8, firstName: 'Heidi', lastName: 'Wu', username: null, photoUrl: null },
+];
+const invitedAt = new Map([[7, Date.now() - 30_000]]);
+const COOLDOWN_SEC = 120;
+
+function invitableNow() {
+  return INVITABLE.map((p) => {
+    const left = COOLDOWN_SEC - Math.floor((Date.now() - (invitedAt.get(p.userId) ?? -Infinity)) / 1000);
+    return { ...p, waitSec: left > 0 ? left : null };
+  }).sort((a, b) => Number(a.waitSec !== null) - Number(b.waitSec !== null));
+}
+
 function route(method, path, body, headers) {
   if (method === 'POST' && path === '/api/hub') {
     const rated = GROUPS.filter((g) => g.gamesPlayed > 0);
@@ -37,6 +54,11 @@ function route(method, path, body, headers) {
   const group = groupById(token.slice(TOKEN.length));
   if (path === '/api/me') return profileOf(group);
   if (path === '/api/leaderboard') return { players: leaderboardOf(group) };
+  if (method === 'GET' && path === '/api/invite/candidates') return { cooldownSec: COOLDOWN_SEC, candidates: invitableNow() };
+  if (method === 'POST' && path === '/api/invite') {
+    invitedAt.set(body?.userId, Date.now());
+    return { waitSec: COOLDOWN_SEC };
+  }
   return null;
 }
 

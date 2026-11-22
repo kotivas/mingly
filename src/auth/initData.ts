@@ -7,6 +7,8 @@ export interface TelegramUser {
   username: string | null;
   languageCode: string | null;
   photoUrl: string | null;
+  /** Telegram says the bot may write to this user in private (Start pressed or access granted). */
+  allowsWriteToPm: boolean;
 }
 
 export interface InitData {
@@ -107,5 +109,6 @@ function parseUser(json: string | undefined): TelegramUser {
     username: optionalString(u.username),
     languageCode: optionalString(u.language_code),
     photoUrl: optionalString(u.photo_url),
+    allowsWriteToPm: u.allows_write_to_pm === true,
   };
 }

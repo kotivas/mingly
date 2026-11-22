@@ -6,6 +6,7 @@ import {
   countUsers,
   findGroupByChatId,
   migrateGroupChatId,
+  setCanDm,
   updateGroupTitle,
   upsertGroup,
 } from '../db/repo.js';
@@ -86,8 +87,37 @@ export function createBot(deps: BotDeps): Bot {
   // /room is the group command; /start is only the entry point of a private chat.
   bot.command('room', handleRoom);
   bot.command('start', async (ctx) => {
-    if (ctx.chat.type === 'private') await handleRoom(ctx);
+    if (ctx.chat.type !== 'private') return;
+    await rememberCanDm(ctx.from, true);
+    await handleRoom(ctx);
   });
+
+  // The bot can write to a user in private from Start (or an unblock) until a block. Invitations go
+  // only to such users, so this is tracked from every signal Telegram gives.
+  async function rememberCanDm(
+    from: { id: number; first_name: string; last_name?: string; username?: string; language_code?: string; is_bot?: boolean } | undefined,
+    canDm: boolean,
+  ): Promise<void> {
+    if (!from || from.is_bot) return;
+    try {
+      await setCanDm(
+        deps.pool,
+        {
+          id: from.id,
+          firstName: from.first_name,
+          lastName: from.last_name ?? null,
+          username: from.username ?? null,
+          languageCode: from.language_code ?? null,
+        },
+        canDm,
+      );
+    } catch (err) {
+      console.error('Could not record private-message access', err);
+    }
+  }
+
+  // The user allowed the bot to write to them from the Mini App (requestWriteAccess).
+  bot.on('message:write_access_allowed', (ctx) => rememberCanDm(ctx.from, true));
 
   // Admin statistics: private chat only, silently ignored for everyone else.
   bot.command('stats', async (ctx) => {
@@ -109,6 +139,12 @@ export function createBot(deps: BotDeps): Bot {
   // Greet when the bot is added to a group.
   bot.on('my_chat_member', async (ctx) => {
     const { chat, old_chat_member: before, new_chat_member: after } = ctx.myChatMember;
+    if (chat.type === 'private') {
+      // Start or unblock: 'member'; blocking the bot: 'kicked'.
+      if (after.status === 'member') await rememberCanDm(ctx.myChatMember.from, true);
+      else if (after.status === 'kicked') await rememberCanDm(ctx.myChatMember.from, false);
+      return;
+    }
     if (chat.type !== 'group' && chat.type !== 'supergroup') return;
     const wasOut = before.status === 'left' || before.status === 'kicked';
     const isIn = after.status === 'member' || after.status === 'administrator';

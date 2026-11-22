@@ -47,3 +47,26 @@
     </div>
   </li>
 </template>
+
+
+<!-- Room: the last row of the players, opens the invitation sheet. -->
+<template id="invite-row">
+  <li>
+    <span class="invite-icon" data-ref="icon"></span>
+    <div class="row-main">
+      <div class="row-title invite-title" data-i18n="invite.button"></div>
+    </div>
+  </li>
+</template>
+
+<!-- Invitation sheet: a member who can be invited, with the button on the right. -->
+<template id="invite-person">
+  <li>
+    <span data-ref="avatar"></span>
+    <div class="row-main">
+      <div class="row-title" data-ref="title"></div>
+      <div class="row-sub" data-ref="sub"></div>
+    </div>
+    <button class="pill" type="button" data-ref="action"></button>
+  </li>
+</template>

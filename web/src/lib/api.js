@@ -32,3 +32,21 @@ export async function getAuthed(path) {
     return null;
   }
 }
+
+/** POST JSON with the session token. Resolves `{ body }`, or `{ error, waitSec? }` on any failure. */
+export async function postAuthed(path, payload) {
+  if (!state.session) return { error: 'no_session' };
+  let res;
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${state.session.token}` },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return { error: 'network' };
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) return { error: body.error ?? 'unknown', waitSec: body.waitSec };
+  return { body };
+}

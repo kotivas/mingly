@@ -5,6 +5,7 @@ import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply, ty
 import { AuthError, type AuthService } from '../auth/service.js';
 import type { LobbyHub } from '../lobby/hub.js';
 import type { MatchPort } from '../match/runner.js';
+import { InviteError, type InviteService } from '../invites/service.js';
 import { RateLimiter, type RateLimitRule } from './rateLimit.js';
 import { registerLobbySocket, type LobbySocketOptions } from './ws.js';
 
@@ -12,13 +13,14 @@ import { registerLobbySocket, type LobbySocketOptions } from './ws.js';
  * Per-client-address limits of the HTTP API, per minute. Generous on purpose: many players share one
  * address behind a mobile carrier's NAT, and the client calls /api/group-photo once per group.
  */
-export type RateLimitName = 'auth' | 'hub' | 'me' | 'photo';
+export type RateLimitName = 'auth' | 'hub' | 'me' | 'photo' | 'invite';
 
 export const DEFAULT_RATE_LIMITS: Record<RateLimitName, RateLimitRule> = {
   auth: { max: 30, windowMs: 60_000 },
   hub: { max: 30, windowMs: 60_000 },
   me: { max: 60, windowMs: 60_000 },
   photo: { max: 120, windowMs: 60_000 },
+  invite: { max: 30, windowMs: 60_000 },
 };
 
 export interface ServerDeps {
@@ -26,6 +28,8 @@ export interface ServerDeps {
   hub: LobbyHub;
   matches?: MatchPort;
   groupPhotos?: GroupPhotos;
+  /** Invitations to the room; without it the /api/invite routes do not exist. */
+  invites?: InviteService;
   publicDir: string;
   logger?: boolean;
   /**
@@ -72,6 +76,9 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
 
   app.setErrorHandler((err: FastifyError, req, reply) => {
     if (err instanceof AuthError) return reply.code(err.status).send({ error: err.code });
+    if (err instanceof InviteError) {
+      return reply.code(err.status).send({ error: err.code, ...(err.waitSec ? { waitSec: err.waitSec } : {}) });
+    }
     if (err.validation) return reply.code(400).send({ error: 'bad_request' });
     req.log.error(err);
     return reply.code(500).send({ error: 'internal' });
@@ -140,6 +147,33 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     const claims = deps.auth.verifyToken(bearerToken(req.headers.authorization));
     return { players: await deps.auth.leaderboard(claims) };
   });
+
+  if (deps.invites) {
+    const invites = deps.invites;
+    app.get('/api/invite/candidates', { onRequest: limit('me') }, async (req) => {
+      const claims = deps.auth.verifyToken(bearerToken(req.headers.authorization));
+      return invites.candidates(claims);
+    });
+
+    app.post<{ Body: { userId: number } }>(
+      '/api/invite',
+      {
+        onRequest: limit('invite'),
+        schema: {
+          body: {
+            type: 'object',
+            required: ['userId'],
+            additionalProperties: false,
+            properties: { userId: { type: 'integer', minimum: 1 } },
+          },
+        },
+      },
+      async (req) => {
+        const claims = deps.auth.verifyToken(bearerToken(req.headers.authorization));
+        return invites.invite(claims, req.body.userId);
+      },
+    );
+  }
 
   await registerLobbySocket(app, {
     auth: deps.auth,

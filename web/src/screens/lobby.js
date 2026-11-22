@@ -1,12 +1,14 @@
 // Room, lobby phase: header, your own row, the players, the group ranking and the Ready button.
 
 import { refs, reduceMotion } from '../lib/dom.js';
-import { avatar, makeRow, make } from '../lib/components.js';
+import { avatar, makeRow, makeTappable, make } from '../lib/components.js';
+import { icon } from '../lib/icons.js';
 import { getAuthed } from '../lib/api.js';
 import { t } from '../lib/i18n.js';
 import { displayName, fullName, groupPhotoUrl, placeText, recordText } from '../lib/format.js';
 import * as haptic from '../lib/haptics.js';
 import { state, ui, g } from '../state.js';
+import { openInvite } from './invite.js';
 
 export function renderHeader() {
   const { group: info } = state.profile;
@@ -95,6 +97,15 @@ function playerRow(p) {
   return li;
 }
 
+// The last row of the room: opens the sheet to invite members who are not here.
+function inviteRow() {
+  const li = makeRow('invite-row');
+  const r = refs(li);
+  r.icon.append(icon('user-plus', 20));
+  makeTappable(li, () => openInvite(li));
+  return li;
+}
+
 export function renderLobby() {
   const { lobby } = state;
   if (!lobby) return;
@@ -106,7 +117,7 @@ export function renderLobby() {
     g.status.textContent = '';
   }
 
-  g.list.replaceChildren(...lobby.players.map(playerRow));
+  g.list.replaceChildren(...lobby.players.map(playerRow), inviteRow());
 
   const isReady = Boolean(mine?.ready);
   ui.button.textContent = isReady ? t('lobby.notReady') : t('lobby.ready');
