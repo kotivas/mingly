@@ -3,6 +3,7 @@ import { blackjack } from './blackjack/server.js';
 import { tictactoe } from './tictactoe/server.js';
 import { ultimo } from './ultimo/server.js';
 import { durak } from './durak/server.js';
+import { mafia } from './mafia/server.js';
 
 /** All games shipped with the platform. Add new games here. */
 export function createDefaultRegistry(): GameRegistry {
@@ -11,5 +12,6 @@ export function createDefaultRegistry(): GameRegistry {
   registry.register(blackjack);
   registry.register(ultimo);
   registry.register(durak);
+  registry.register(mafia);
   return registry;
 }

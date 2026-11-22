@@ -23,7 +23,11 @@ export function initSettings(onLanguage) {
     updateThemeSub();
   });
   bindSwitch(r.hapticsSwitch, hapticsEnabled(), (value) => setHaptics(value));
-  bindSwitch(r.motionSwitch, motionMode(), (value) => setMotion(value));
+  bindSwitch(
+    r.motionSwitch,
+    motionMode() === 'full',
+    (enabled) => setMotion(enabled ? 'full' : 'reduced')
+  );
   bindSegmented(r.languageSeg, getLang(), (value) => {
     setLang(value);
     onLanguage();

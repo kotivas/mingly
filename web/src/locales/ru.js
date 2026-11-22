@@ -177,6 +177,81 @@ export default {
   'dk.deck': { one: 'В колоде {n} карта', few: 'В колоде {n} карты', many: 'В колоде {n} карт', other: 'В колоде {n} карты' },
   'dk.cards': { one: '{n} карта', few: '{n} карты', many: '{n} карт', other: '{n} карты' },
 
+    'game.name.mafia': 'Мафия',
+
+  // Phases
+  'mf.intro': 'Игра начинается',
+  'mf.introSub': 'Роли розданы',
+  'mf.night': 'Ночь {n}',
+  'mf.day': 'День {n}',
+  'mf.talk': 'Обсуждение',
+  'mf.voting': 'Голосование',
+  'mf.over': 'Игра окончена, дней: {n}',
+  'mf.step.mafia': 'Просыпается мафия',
+  'mf.step.doctor': 'Просыпается доктор',
+  'mf.step.sheriff': 'Просыпается комиссар',
+
+  // Result
+  'mf.win.town': 'Победили мирные жители',
+  'mf.win.mafia': 'Победила мафия',
+  'mf.win.draw': 'Ничья',
+
+  // Roles
+  'mf.you': 'Ваша роль: {role}',
+  'mf.role.mafia': 'Мафия',
+  'mf.role.sheriff': 'Комиссар',
+  'mf.role.doctor': 'Доктор',
+  'mf.role.civilian': 'Мирный',
+  'mf.hint.mafia': 'Ночью выбирайте жертву. Днём не выдавайте себя.',
+  'mf.hint.sheriff': 'Ночью проверяйте игроков: вам скажут, мафия ли это.',
+  'mf.hint.doctor': 'Ночью спасайте игрока. Одного и того же два раза подряд нельзя.',
+  'mf.hint.civilian': 'Ночью вы спите. Днём ищите мафию и голосуйте.',
+  'mf.partners': 'Ваши напарники: {names}',
+  'mf.alone': 'Вы единственный мафиози',
+  'mf.compChip': '{role}: {n}',
+
+  // What to do now
+  'mf.line.intro': 'Запомните свою роль. Скоро наступит ночь',
+  'mf.line.mafia': 'Выберите, кого убить',
+  'mf.line.doctor': 'Выберите, кого лечить',
+  'mf.line.sheriff': 'Выберите, кого проверить',
+  'mf.line.sleep': 'Город спит. Дождитесь утра',
+  'mf.line.talk': 'Обсуждайте в чате группы. Голосование скоро откроется',
+  'mf.line.vote': 'Проголосуйте за подозреваемого',
+  'mf.line.voted': 'Голос учтён. Можно передумать до конца голосования',
+  'mf.line.out': 'Вы выбыли. Наблюдайте за игрой',
+  'mf.line.watch': 'Вы наблюдаете за игрой',
+
+  // Players and buttons
+  'mf.status.dead': 'выбыл',
+  'mf.status.left': 'вышел',
+  'mf.tag.mafia': 'мафия',
+  'mf.tag.clean': 'не мафия',
+  'mf.tag.partner': 'напарник',
+  'mf.votes': { one: '{n} голос', few: '{n} голоса', many: '{n} голосов', other: '{n} голоса' },
+  'mf.abstain': 'Воздержаться',
+  'mf.abstained': 'воздержался',
+  'mf.clear': 'Снять выбор',
+  'mf.lastHeal': 'Нельзя лечить подряд: {name}',
+
+  // Notes and journal
+  'mf.checks': 'Ваши проверки',
+  'mf.check.mafia': 'Ночь {day}: {name} — мафия',
+  'mf.check.clean': 'Ночь {day}: {name} — не мафия',
+  'mf.log.night': 'Ночь {day}: убит {name}',
+  'mf.log.nightNone': 'Ночь {day}: никто не погиб',
+  'mf.log.exec': 'День {day}: казнён {name}',
+  'mf.log.execNone': 'День {day}: никого не казнили',
+  'mf.log.left': '{name} вышел из игры',
+
+  // Server error codes (err.<code>)
+  'err.not_your_turn': 'Сейчас вы не можете ходить',
+  'err.match_finished': 'Матч уже окончен',
+  'err.wrong_phase': 'Сейчас так ходить нельзя',
+  'err.not_your_step': 'Сейчас не ваш ночной ход',
+  'err.bad_pick': 'Этого игрока выбрать нельзя',
+  'err.repeat_heal': 'Одного и того же нельзя лечить две ночи подряд',
+
   // Server error codes (err.<code>)
   'err.not_your_turn': 'Сейчас не ваш ход',
   'err.match_finished': 'Матч уже окончен',

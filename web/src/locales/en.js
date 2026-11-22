@@ -177,7 +177,81 @@ export default {
   'dk.deck': { one: '{n} card in the deck', other: '{n} cards in the deck' },
   'dk.cards': { one: '{n} card', other: '{n} cards' },
 
+  'game.name.mafia': 'Mafia',
+
+  // Phases
+  'mf.intro': 'The game begins',
+  'mf.introSub': 'Roles are dealt',
+  'mf.night': 'Night {n}',
+  'mf.day': 'Day {n}',
+  'mf.talk': 'Discussion',
+  'mf.voting': 'Voting',
+  'mf.over': 'Game over, days: {n}',
+  'mf.step.mafia': 'The mafia wakes up',
+  'mf.step.doctor': 'The doctor wakes up',
+  'mf.step.sheriff': 'The sheriff wakes up',
+
+  // Result
+  'mf.win.town': 'The town wins',
+  'mf.win.mafia': 'The mafia wins',
+  'mf.win.draw': 'Draw',
+
+  // Roles
+  'mf.you': 'Your role: {role}',
+  'mf.role.mafia': 'Mafia',
+  'mf.role.sheriff': 'Sheriff',
+  'mf.role.doctor': 'Doctor',
+  'mf.role.civilian': 'Civilian',
+  'mf.hint.mafia': 'Choose a victim at night. Do not give yourself away by day.',
+  'mf.hint.sheriff': 'Check a player at night: you learn whether he is mafia.',
+  'mf.hint.doctor': 'Save a player at night. Not the same one two nights in a row.',
+  'mf.hint.civilian': 'You sleep at night. By day, find the mafia and vote.',
+  'mf.partners': 'Your partners: {names}',
+  'mf.alone': 'You are the only mafioso',
+  'mf.compChip': '{role}: {n}',
+
+  // What to do now
+  'mf.line.intro': 'Remember your role. Night falls soon',
+  'mf.line.mafia': 'Choose whom to kill',
+  'mf.line.doctor': 'Choose whom to heal',
+  'mf.line.sheriff': 'Choose whom to check',
+  'mf.line.sleep': 'The town sleeps. Wait for the morning',
+  'mf.line.talk': 'Talk in the group chat. Voting opens soon',
+  'mf.line.vote': 'Vote for a suspect',
+  'mf.line.voted': 'Your vote is in. You can change it until the vote ends',
+  'mf.line.out': 'You are out. Watch the game',
+  'mf.line.watch': 'You are watching the game',
+
+  // Players and buttons
+  'mf.status.dead': 'out',
+  'mf.status.left': 'left',
+  'mf.tag.mafia': 'mafia',
+  'mf.tag.clean': 'not mafia',
+  'mf.tag.partner': 'partner',
+  'mf.votes': { one: '{n} vote', other: '{n} votes' },
+  'mf.abstain': 'Abstain',
+  'mf.abstained': 'abstained',
+  'mf.clear': 'Clear pick',
+  'mf.lastHeal': 'Cannot heal twice in a row: {name}',
+
+  // Notes and journal
+  'mf.checks': 'Your checks',
+  'mf.check.mafia': 'Night {day}: {name} is mafia',
+  'mf.check.clean': 'Night {day}: {name} is not mafia',
+  'mf.log.night': 'Night {day}: {name} was killed',
+  'mf.log.nightNone': 'Night {day}: nobody died',
+  'mf.log.exec': 'Day {day}: {name} was executed',
+  'mf.log.execNone': 'Day {day}: nobody was executed',
+  'mf.log.left': '{name} left the game',
+
   // Server error codes (err.<code>)
+  'err.not_your_turn': 'You cannot act right now',
+  'err.match_finished': 'The match is already over',
+  'err.wrong_phase': 'You cannot do that right now',
+  'err.not_your_step': 'It is not your night action',
+  'err.bad_pick': 'You cannot pick that player',
+  'err.repeat_heal': 'You cannot heal the same player two nights in a row',
+
   'err.not_your_turn': 'It is not your turn',
   'err.match_finished': 'The match is already over',
   'err.not_in_hand': 'You do not have that card',
