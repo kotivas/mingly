@@ -26,6 +26,18 @@ p {
   padding: calc(20px + var(--safe-top)) 16px calc(158px + var(--safe-bottom));
 }
 
+/* Hidden on screen, read by screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .muted {
   color: var(--hint);
 }

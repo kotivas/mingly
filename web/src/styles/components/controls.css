@@ -69,6 +69,12 @@ button.secondary.danger {
   background: #34c759;
 }
 
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: -7px -4px;
+}
+
 .switch-thumb {
   display: block;
   width: 27px;
@@ -148,6 +154,13 @@ button.secondary.danger {
 
 .seg-btn[aria-checked='true'] {
   font-weight: 600;
+}
+
+/* The visible control stays 36px tall; the tappable area grows to 44px. */
+.seg-btn::before {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 
 /* Icons only: three options fit next to the setting's name. */

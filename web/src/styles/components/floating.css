@@ -68,8 +68,8 @@
   border-radius: 24px;
   background: none;
   color: var(--ink);
-  font-size: 10px;
-  line-height: 12px;
+  font-size: 12px;
+  line-height: 14px;
   font-weight: 500;
   transition:
     color 0.25s ease,

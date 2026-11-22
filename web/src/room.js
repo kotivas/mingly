@@ -56,6 +56,7 @@ function buildGroupView() {
   g.watch = m.watch;
   g.board = m.board;
   g.toast = m.toast;
+  g.announce = m.announce;
   g.resign = m.resign;
   g.back = m.back;
   g.resign.addEventListener('click', onResignClick);

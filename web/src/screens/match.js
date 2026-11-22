@@ -67,6 +67,11 @@ export function onMatch(next) {
   render();
 }
 
+/** Say something to screen readers only (a polite live region next to the board). */
+function announce(text) {
+  if (g.announce) g.announce.textContent = text;
+}
+
 export function showToast(text) {
   if (!g.toast) return;
   g.toast.textContent = text ?? '';
@@ -94,7 +99,10 @@ export function renderGame() {
   const active = match.status === 'active';
   const myTurn = active && match.turn.active.includes(state.me);
 
-  if (myTurn && !state.wasMyTurn) haptic.tap();
+  if (myTurn && !state.wasMyTurn) {
+    haptic.tap();
+    announce(t('game.yourTurn'));
+  }
   state.wasMyTurn = myTurn;
 
   const game = GAMES[match.gameId];
@@ -226,6 +234,7 @@ function showEnd() {
   const r = refs(overlay);
   r.overlay.classList.add(endKind());
   r.title.textContent = resultText();
+  announce(r.title.textContent);
 
   const mine = match.outcome?.ratings?.find((x) => x.userId === state.me);
   if (mine) {

@@ -8,3 +8,9 @@ try {
   document.documentElement.dataset.motion =
     motion === 'full' || motion === 'reduced' ? motion : matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full';
 } catch (e) {}
+// The page language before the app starts, so a screen reader does not read English in Russian.
+try {
+  var lang = localStorage.getItem('mingly.lang');
+  if (lang !== 'ru' && lang !== 'en') lang = (navigator.language || 'ru').slice(0, 2).toLowerCase() === 'ru' ? 'ru' : 'en';
+  document.documentElement.lang = lang;
+} catch (e) {}

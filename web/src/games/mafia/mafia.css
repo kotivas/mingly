@@ -246,12 +246,12 @@ button.mf-seat:focus-visible {
 }
 
 .mf-tag {
-  min-height: 15px;
+  min-height: 16px;
   padding: 0 7px;
   border-radius: 8px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 15px;
+  line-height: 16px;
   color: var(--hint);
 }
 
@@ -306,7 +306,7 @@ button.mf-seat:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 14px;
   color: var(--hint);
 }
@@ -427,17 +427,15 @@ button.mf-seat:focus-visible {
 .mf-votes.mf-bump { animation: mf-bump 0.3s var(--spring); }
 .mf-logrow.mf-new { animation: mf-new 0.35s ease-out; }
 
-/* The clock stays because it is information; the rest is decoration. */
-@media (prefers-reduced-motion: reduce) {
-  .mf-head.mf-flip,
-  .mf-seat.mf-fall,
-  .mf-votes.mf-bump,
-  .mf-logrow.mf-new {
-    animation: none;
-  }
+/* The clock stays because it is information; the rest is decoration. The setting is mirrored on <html> by lib/preferences.js. */
+:root[data-motion='reduced'] .mf-head.mf-flip,
+:root[data-motion='reduced'] .mf-seat.mf-fall,
+:root[data-motion='reduced'] .mf-votes.mf-bump,
+:root[data-motion='reduced'] .mf-logrow.mf-new {
+  animation: none;
+}
 
-  .mf-head,
-  .mf-table .mf-seat {
-    transition: none;
-  }
+:root[data-motion='reduced'] .mf-head,
+:root[data-motion='reduced'] .mf-table .mf-seat {
+  transition: none;
 }

@@ -2,7 +2,8 @@
 <div class="screen" data-ref="screen" hidden>
   <div class="watch-note" data-ref="watch" data-i18n="game.spectating" hidden></div>
   <div class="board" data-ref="board"></div>
-  <div class="toast" data-ref="toast"></div>
+  <div class="toast" data-ref="toast" role="status" aria-live="polite"></div>
+  <div class="sr-only" data-ref="announce" role="status" aria-live="polite"></div>
   <button class="secondary" data-ref="resign" data-i18n="game.resign"></button>
   <button data-ref="back" data-i18n="game.back"></button>
 </div>

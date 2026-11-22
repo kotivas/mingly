@@ -333,7 +333,7 @@ export const mafia: GameModule<State, Action, View> = {
     ratingWeight: 0.75,
     turnTimeoutMs: DAY_TOTAL_MS,
     hasHiddenInfo: true,
-    availability: 'test',
+    availability: 'public',
   },
 
   init(players, ctx) {
