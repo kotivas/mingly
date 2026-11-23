@@ -10,7 +10,7 @@ import { skeletonRows, stateBox } from './lib/components.js';
 import { postJson } from './lib/api.js';
 import { t } from './lib/i18n.js';
 import * as haptic from './lib/haptics.js';
-import { telegram, askWriteAccessOnce } from './lib/telegram.js';
+import { telegram, askWriteAccess } from './lib/telegram.js';
 import { state, ui, g } from './state.js';
 import { connect } from './socket.js';
 import { showTab, renderTabbar, updateBar } from './screens/shell.js';
@@ -54,6 +54,9 @@ function buildGroupView() {
   const m = refs(game);
   g.game = m.screen;
   g.watch = m.watch;
+  g.watchers = m.watchers;
+  g.eye = m.eye;
+  g.watchersN = m.watchersN;
   g.board = m.board;
   g.toast = m.toast;
   g.announce = m.announce;
@@ -135,7 +138,7 @@ export async function openGroup(publicId, title = '') {
   g.leaders.replaceChildren(...skeletonRows(3, { rank: true, small: true }));
   connect();
   enter(g.lobby);
-  askWriteAccessOnce();
+  askWriteAccess();
 }
 
 export async function login(room) {

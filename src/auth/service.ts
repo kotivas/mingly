@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { recordEvent } from '../analytics/events.js';
 import { withTx } from '../db/pool.js';
 import { getLeaderboard, type LeaderboardEntry } from '../db/rating.js';
 import type { LobbyUser } from '../lobby/room.js';
@@ -170,6 +171,12 @@ export class AuthService {
       const member = await upsertMember(db, group.id, user.id);
       return { user, member };
     });
+
+    await recordEvent(
+      d.pool,
+      { kind: 'app_open', groupId: group.id, userId: user.id, props: { via: room ? 'picker' : 'link' } },
+      d.onError,
+    );
 
     const exp = now + d.sessionTtlSec;
     const token = signSession({ uid: user.id, gid: group.id, iat: now, exp }, d.sessionSecret);

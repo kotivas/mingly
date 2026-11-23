@@ -833,4 +833,52 @@ describe.skipIf(!TEST_DATABASE_URL)('MatchRunner (postgres)', () => {
       expect((await db.pool.query('SELECT 1 FROM matches')).rowCount).toBe(1);
     });
   });
+  // -------------------------------------------------------------------------
+  describe('watchers', () => {
+    const watching = (c: FakeConn) => c.ofType('state').at(-1).watching;
+
+    it('are nobody while only the players are connected', async () => {
+      const [a, b] = await startMatch(rt);
+      expect(a!.match.watchers).toBe(0);
+      expect(b!.match.watchers).toBe(0);
+      expect(watching(a!)).toBe(0);
+    });
+
+    it('count everybody connected who does not play, each user once, and follow them leaving', async () => {
+      const [a] = await startMatch(rt);
+      const first = join(rt, 2);
+      expect(first.match.watchers).toBe(1); // the newcomer's own match message already has the count
+      expect(watching(a!)).toBe(1); // and the players hear of it through the lobby update
+
+      // The same user in a second tab is still one watcher; another user makes two.
+      const secondTab = new FakeConn();
+      rt.hub.connect(rt.groupId, rt.users[2]!, secondTab);
+      expect(watching(a!)).toBe(1);
+      join(rt, 3);
+      expect(watching(a!)).toBe(2);
+
+      rt.hub.disconnect(secondTab);
+      expect(watching(a!)).toBe(2); // the first tab of that user is still open
+      rt.hub.disconnect(first);
+      expect(watching(a!)).toBe(1);
+    });
+
+    it('include a player who left the match, and not one who merely lost the connection', async () => {
+      rt = makeRuntime(base, { gameId: 'blackjack' });
+      const [a, b] = await startMatch(rt, [0, 1, 2]);
+      expect(b!.match.watchers).toBe(0);
+
+      await rt.runner.handleLeave(rt.groupId, id(rt, 0));
+      await until(() => b!.match.watchers === 1, 'the leaver to count as a watcher');
+      expect(a!.match.watchers).toBe(1); // the leaver sees themselves among the spectators
+
+      rt.hub.disconnect(b!);
+      expect(watching(a!)).toBe(1); // only the leaver is left online, and they are watching
+    });
+
+    it('are zero outside a match', async () => {
+      const a = join(rt, 0);
+      expect(watching(a)).toBe(0);
+    });
+  });
 });

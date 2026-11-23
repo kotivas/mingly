@@ -54,8 +54,8 @@ started it), so every member who has opened the room is offered, and the answer 
 delivery. `users.can_dm` defaults to true; a refused message (Telegram 403) or a block of the bot
 sets it to false and the person is no longer offered ("the bot cannot message this person").
 `initData.allows_write_to_pm`, `/start`, an unblock and the `write_access_allowed` service message set
-it back to true. The Mini App also asks once per device to be allowed to write
-(`requestWriteAccess`), which keeps refusals rare.
+it back to true. On every launch the Mini App asks to be allowed to write (`requestWriteAccess`)
+until `allows_write_to_pm` is true, which keeps refusals rare and re-enables people who came back.
 
 - `GET /api/invite/candidates` (Bearer): `{ cooldownSec, candidates: [{ userId, firstName, lastName,
   username, photoUrl, waitSec }] }`. `waitSec` is the time left until the person can be invited again
@@ -66,6 +66,27 @@ it back to true. The Mini App also asks once per device to be allowed to write
 One person can be invited to a group once per `INVITE_COOLDOWN_SEC` (default 2 minutes), whoever sends it,
 and one player can send `INVITE_MAX_PER_PERIOD` (default 10) invitations per period. A failed delivery
 does not use up either. The sender must still be a member of the Telegram group.
+
+## Metrics
+
+`npm run metrics -- --days 30` prints a report from the database (add `--json` for machine-readable
+output; on a server without `tsx`: `node --env-file=.env dist/analytics/report-cli.js --days 30`).
+All days are UTC. It shows:
+
+- **Per day:** players and groups that opened the app, new groups, matches started and finished.
+- **Retention:** for each first-open day, the share who opened again the next day and within 7 days
+  (left empty until those days have passed).
+- **Group funnel** for groups created in the window: created, 2+ players opened the room, finished a
+  match, finished matches on 2+ different days (the group came back).
+- **Invitations:** sent, and how many invitees opened the room or played a match in that group within
+  24 hours.
+- **Games:** matches by game, how many finished or were aborted, median length, average players.
+
+Only one thing is recorded as an event: `app_open`, a row in `events` for every sign-in to a group
+(`via` says whether it came from a link or the in-app group picker). Everything else is read from the
+`matches`, `groups`, `group_members` and `invites` tables, so it covers the whole history. Opens are
+known from the day the `events` table appeared; before that, activity and retention are unknown and
+everybody seen on the first day counts as new. A failed insert never blocks a sign-in.
 
 ## Matches
 

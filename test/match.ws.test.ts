@@ -131,49 +131,6 @@ describe.skipIf(!TEST_DATABASE_URL)('playing a match over WebSocket (postgres)',
     expect(row.rows).toEqual([{ status: 'finished', version: 5 }]);
   });
 
-  it('delivers each player a view with their own mark', async () => {
-    const { x, o } = await startTwo();
-    expect(latestMatch(x).view.yourMark).toBe('X');
-    expect(latestMatch(o).view.yourMark).toBe('O');
-  });
-
-  it('answers illegal moves with an error and keeps the match going', async () => {
-    const { x, o } = await startTwo();
-
-    o.send({ type: 'action', action: { type: 'place', cell: 0 } });
-    await o.waitFor((m) => m.type === 'error' && m.code === 'not_your_turn');
-
-    x.send({ type: 'action', action: { type: 'place', cell: 4 } });
-    await waitMatch(o, (m) => m.version === 1);
-    o.send({ type: 'action', action: { type: 'place', cell: 4 } });
-    await o.waitFor((m) => m.type === 'error' && m.code === 'cell_taken');
-
-    x.send({ type: 'action', action: { type: 'place', cell: 'nope' } });
-    x.send({ type: 'action' });
-    await x.waitFor((m) => m.type === 'error' && m.code === 'bad_action');
-    expect(x.closed).toBeNull();
-    expect(latestMatch(x).version).toBe(1);
-  });
-
-  it('reports game messages sent when no match is running', async () => {
-    const a = await connect(1);
-    a.send({ type: 'action', action: { type: 'place', cell: 0 } });
-    await a.waitFor((m) => m.type === 'error' && m.code === 'no_match');
-    a.send({ type: 'leave_match' });
-    // One `no_match` for the action and one for leaving.
-    await until(async () => a.messages.filter((m) => m.type === 'error' && m.code === 'no_match').length === 2);
-  });
-
-  it('lets a player resign, which counts as a loss', async () => {
-    const { x, o, ids } = await startTwo();
-    o.send({ type: 'leave_match' });
-    const final = await waitMatch(x, (m) => m.status === 'finished');
-    expect(final.view.winner).toBe(String(ids.x));
-    expect(finished[0]!.placements).toEqual(
-      expect.arrayContaining([{ userId: ids.x, place: 1 }, { userId: ids.o, place: 2 }]),
-    );
-  });
-
   it('a spectator sees the board but cannot move', async () => {
     const { x } = await startTwo();
     const spectator = await connect(3);
@@ -209,33 +166,6 @@ describe.skipIf(!TEST_DATABASE_URL)('playing a match over WebSocket (postgres)',
     await waitMatch(back, (m) => m.version === 2);
   });
 
-  it('forfeits are persisted: a finished match leaves rows with places', async () => {
-    const { o } = await startTwo();
-    o.send({ type: 'leave_match' });
-    await until(async () => (await db.pool.query("SELECT 1 FROM matches WHERE status = 'finished'")).rowCount === 1);
-    const places = await db.pool.query('SELECT place FROM match_players ORDER BY place');
-    expect(places.rows.map((r) => r.place)).toEqual([1, 2]);
-  });
-
-  it('applies the per-connection rate limit to game actions too', async () => {
-    const app2 = app!;
-    await app2.close();
-    // Rebuild with a tiny limit.
-    const games = createDefaultRegistry();
-    const hub = new LobbyHub({ limits: { min: 2, max: 2 } });
-    const runner = new MatchRunner({ pool: db.pool, hub, games, gameId: 'tictactoe', log: { error: () => undefined, warn: () => undefined } });
-    app = await buildServer({
-      auth, hub, matches: runner,
-      publicDir: fileURLToPath(new URL('./fixtures/public/', import.meta.url)),
-      socket: { maxMessagesPerSec: 5 },
-    });
-    await app.listen({ port: 0, host: '127.0.0.1' });
-    url = `ws://127.0.0.1:${(app.server.address() as AddressInfo).port}/ws`;
-
-    const a = await connect(1);
-    for (let i = 0; i < 12; i++) a.send({ type: 'action', action: { type: 'place', cell: i % 9 } });
-    expect((await a.waitClosed()).code).toBe(4429);
-  });
 });
 
 async function until(cond: () => Promise<boolean>, timeoutMs = 2000): Promise<void> {

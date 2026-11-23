@@ -136,6 +136,10 @@ export class MatchRunner implements MatchPort {
         void this.start(groupId, playerIds, gameId, voted);
       },
       onConnected: (groupId, userId, conn) => this.sendCurrent(groupId, userId, conn),
+      countWatchers: (groupId, onlineUserIds) => {
+        const match = this.active.get(groupId);
+        return match ? this.watchers(match, onlineUserIds) : 0;
+      },
     });
   }
 
@@ -552,6 +556,13 @@ export class MatchRunner implements MatchPort {
     }
   }
 
+  /** How many of the connected users watch the match: everybody online who is not playing it. */
+  private watchers(match: ActiveMatch, onlineUserIds: number[]): number {
+    let n = 0;
+    for (const id of onlineUserIds) if (!this.isPlaying(match, id)) n++;
+    return n;
+  }
+
   private message(
     match: ActiveMatch,
     userId: number,
@@ -579,6 +590,8 @@ export class MatchRunner implements MatchPort {
             // Full length of one turn, so a client can draw how much of it has passed.
             timeoutMs: match.game.manifest.turnTimeoutMs,
           },
+          // Only a count: who is out of the game is already in the view, nothing new leaks.
+          watchers: this.watchers(match, this.hub.onlineUsers(match.groupId)),
           serverTime: this.now(),
           ...(result ? { outcome: result } : {}),
         },

@@ -14,6 +14,11 @@ export interface HubHandlers {
   onMatchStart?: (groupId: number, playerIds: number[], gameId: string | null, voted: boolean) => void;
   /** Called after a connection has been welcomed and received the lobby state. */
   onConnected?: (groupId: number, userId: number, conn: Connection) => void;
+  /**
+   * How many of the users connected to the group right now are watching its match rather than playing
+   * it. Sent with every lobby update, so the count follows people coming and going.
+   */
+  countWatchers?: (groupId: number, onlineUserIds: number[]) => number;
 }
 
 export interface HubOptions extends HubHandlers {
@@ -62,7 +67,11 @@ export class LobbyHub {
   private handlers: HubHandlers;
 
   constructor(private readonly opts: HubOptions) {
-    this.handlers = { onMatchStart: opts.onMatchStart, onConnected: opts.onConnected };
+    this.handlers = {
+      onMatchStart: opts.onMatchStart,
+      onConnected: opts.onConnected,
+      countWatchers: opts.countWatchers,
+    };
     this.graceMs = opts.graceMs ?? DEFAULTS.graceMs;
     this.maxPerUser = opts.maxConnectionsPerUser ?? DEFAULTS.maxConnectionsPerUser;
     this.now = opts.now ?? Date.now;
@@ -106,6 +115,16 @@ export class LobbyHub {
       const payload = build(attached.userId);
       if (payload !== null) conn.send(payload);
     }
+  }
+
+  /** The users with at least one open connection to the group, each once. */
+  onlineUsers(groupId: number): number[] {
+    const ids = new Set<number>();
+    for (const conn of this.byGroup.get(groupId) ?? []) {
+      const a = this.attached.get(conn);
+      if (a) ids.add(a.userId);
+    }
+    return [...ids];
   }
 
   /** Put a room into the "playing" phase for a match that survived a server restart. */
@@ -206,7 +225,8 @@ export class LobbyHub {
       return;
     }
 
-    const payload = JSON.stringify({ type: 'state', state: room.snapshot(), serverTime: this.now() });
+    const watching = this.handlers.countWatchers?.(groupId, this.onlineUsers(groupId)) ?? 0;
+    const payload = JSON.stringify({ type: 'state', state: room.snapshot(), serverTime: this.now(), watching });
     for (const conn of this.byGroup.get(groupId) ?? []) conn.send(payload);
 
     if (plan) this.handlers.onMatchStart?.(groupId, plan.players, plan.gameId, wasVoting);

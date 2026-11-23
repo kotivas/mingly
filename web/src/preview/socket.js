@@ -40,7 +40,7 @@ class Room {
     const lobbyMatch = this.phase === 'playing'
       ? { id: 'preview-match', gameId: 'tictactoe', players: [1, 2], votes: this.players.filter((p) => p.vote).map((p) => ({ userId: p.userId, gameId: p.vote })) }
       : null;
-    this.send({ type: 'state', serverTime: Date.now(), state: { phase: this.phase, voting: this.voting, match: lobbyMatch, players: this.players } });
+    this.send({ type: 'state', serverTime: Date.now(), watching: 2, state: { phase: this.phase, voting: this.voting, match: lobbyMatch, players: this.players } });
   }
 
   hello() {
@@ -124,7 +124,7 @@ class Room {
       type: 'match',
       match: {
         id: 'preview-match', gameId: 'tictactoe', version: ++this.version, status: this.over ? 'finished' : 'active',
-        players: [1, 2], seat: 0, serverTime: Date.now(),
+        players: [1, 2], seat: 0, watchers: 2, serverTime: Date.now(),
         view: { board: this.board, status, yourMark: 'X', nextPlayer: String(this.turn), winner: status !== 'won' ? null : this.winner() === 'X' ? '1' : '2' },
         turn: { active: this.over ? [] : [this.turn], deadline: this.over ? null : Date.now() + TURN_MS, timeoutMs: TURN_MS },
         ...(outcome ? { outcome } : {}),

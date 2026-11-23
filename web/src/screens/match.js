@@ -8,6 +8,7 @@ import endHtml from '../templates/end.html?raw';
 import { page, refs, reduceMotion } from '../lib/dom.js';
 import { avatar, make } from '../lib/components.js';
 import { t } from '../lib/i18n.js';
+import { icon } from '../lib/icons.js';
 import { nameOf } from '../lib/format.js';
 import * as haptic from '../lib/haptics.js';
 import { state, g, photos } from '../state.js';
@@ -55,6 +56,7 @@ export function onMatch(next) {
   }
   const justFinished = next.status === 'finished' && state.match?.status !== 'finished';
   state.match = next;
+  state.watchers = next.watchers ?? state.watchers;
   if (justFinished) {
     applyRatingChange(next);
     refreshProfile();
@@ -70,6 +72,20 @@ export function onMatch(next) {
 /** Say something to screen readers only (a polite live region next to the board). */
 function announce(text) {
   if (g.announce) g.announce.textContent = text;
+}
+
+let eyeIcon = null;
+
+/** The eye and the number of people watching the match; nothing at all while there are none. */
+function paintWatchers() {
+  if (!g.watchers) return;
+  const n = state.match?.status === 'active' ? state.watchers : 0;
+  g.watchers.hidden = !(n > 0);
+  if (n > 0) {
+    if (!eyeIcon) g.eye.replaceChildren((eyeIcon = icon('eye', 16)));
+    g.watchersN.textContent = String(n);
+    g.watchers.setAttribute('aria-label', t('game.watchers', { n }));
+  }
 }
 
 export function showToast(text) {
@@ -134,6 +150,7 @@ export function renderGame() {
 
   g.watch.hidden = !(active && watching);
   g.watch.textContent = t('game.spectating');
+  paintWatchers();
   g.back.hidden = active;
   g.resign.hidden = !(active && isPlayer);
   g.resign.textContent = state.confirmResign ? t('game.resignConfirm') : t('game.resign');

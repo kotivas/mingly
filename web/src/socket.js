@@ -49,6 +49,7 @@ export function connect() {
     } else if (msg.type === 'state') {
       const prevPhase = state.lobby?.phase;
       state.lobby = msg.state;
+      state.watchers = msg.watching ?? 0;
       if (typeof msg.serverTime === 'number') state.clockSkew = msg.serverTime - Date.now();
       for (const p of state.lobby.players) {
         names.set(p.userId, displayName(p));

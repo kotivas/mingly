@@ -19,6 +19,8 @@ export const state = {
   clockSkew: 0, // server clock minus local clock
   confirmResign: false,
   wasMyTurn: false,
+  // How many people connected to the room are watching the match (set by the server).
+  watchers: 0,
   toastTimer: null,
 
   socket: null,

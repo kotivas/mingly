@@ -15,6 +15,7 @@
     "preview:web": "vite preview --config web/vite.config.js",
     "start": "node dist/index.js",
     "migrate": "tsx --env-file=.env src/db/migrate-cli.ts",
+    "metrics": "tsx --env-file=.env src/analytics/report-cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
