@@ -14,7 +14,7 @@
 @property --ul-ring-color {
   syntax: '<color>';
   inherits: false;
-  initial-value: #e11d48;
+  initial-value: #d8315b;
 }
 
 /* In a match the Ready button is gone: only the tab bar is left to reserve room for. */

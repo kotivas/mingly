@@ -124,7 +124,7 @@
 @property --ring-color {
   syntax: '<color>';
   inherits: false;
-  initial-value: #e11d48;
+  initial-value: #d8315b;
 }
 
 .bj-ring {

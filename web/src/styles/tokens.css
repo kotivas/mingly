@@ -12,10 +12,10 @@
   --thumb: #ffffff;
   --danger: #d70015;
 
-  --accent: #e11d48;
+  --accent: #d8315b;
   --on-accent: #ffffff;
-  --accent-text: #c4143c;
-  --accent-tint: rgba(225, 29, 72, 0.1);
+  --accent-text: #c42a52;
+  --accent-tint: rgba(216, 49, 91, 0.1);
   --ready: #1d7f3c;
 
   /* Floating layer (tab bar): translucent glass over the content. */
@@ -56,8 +56,8 @@
   --fill: rgba(118, 118, 128, 0.24);
   --thumb: #636366;
   --danger: #ff453a;
-  --accent-text: #fb7185;
-  --accent-tint: rgba(251, 113, 133, 0.16);
+  --accent-text: #f2809b;
+  --accent-tint: rgba(242, 128, 155, 0.16);
   --ready: #30d158;
   --glass: rgba(34, 34, 36, 0.62);
   --glass-line: rgba(255, 255, 255, 0.12);
