@@ -12,9 +12,9 @@ export const OTHERS = [
 
 /** Your numbers per group; a finished preview match changes them, so the rating animation can be seen. */
 export const GROUPS = [
-  { publicId: 'preview-friends', title: 'Friends', memberCount: 5, rating: 1042, rank: 2, gamesPlayed: 12, wins: 7 },
-  { publicId: 'preview-work', title: 'Work chat', memberCount: 18, rating: 1130, rank: 1, gamesPlayed: 31, wins: 20 },
-  { publicId: 'preview-new', title: 'Board game night', memberCount: 4, rating: 1000, rank: 3, gamesPlayed: 0, wins: 0 },
+  // { publicId: 'preview-friends', title: 'Friends', memberCount: 5, rating: 1042, rank: 2, gamesPlayed: 12, wins: 7 },
+  // { publicId: 'preview-work', title: 'Work chat', memberCount: 18, rating: 1130, rank: 1, gamesPlayed: 31, wins: 20 },
+  // { publicId: 'preview-new', title: 'Board game night', memberCount: 4, rating: 1000, rank: 3, gamesPlayed: 0, wins: 0 },
 ];
 
 export const groupById = (publicId) => GROUPS.find((g) => g.publicId === publicId) ?? GROUPS[0];

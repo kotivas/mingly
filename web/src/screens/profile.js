@@ -13,6 +13,10 @@ import { openGroup } from '../room.js';
 
 const makeProfile = page(profileHtml);
 
+// TODO: put the real bot username here (without @)
+const BOT_USERNAME = 'YOUR_BOT_USERNAME';
+const ADD_TO_GROUP_URL = `https://t.me/${BOT_USERNAME}?startgroup=true`;
+
 export async function loadHub() {
   const res = await postJson('/api/hub', { initData: telegram().initData });
   if (res.error) return { error: res.error };
@@ -39,14 +43,24 @@ export function renderHub() {
   r.figureLabel.textContent = noRating ? t('profile.average.empty') : t('profile.average');
 
   if (groups.length > 0) {
-    r.empty.remove();
+    r.onboard.remove();
     for (const item of groups) r.groups.append(groupRow(item));
   } else {
     r.groupsTitle.remove();
     r.groups.remove();
+    r.addBtn.addEventListener('click', () => {
+      haptic.tap();
+      openAddToGroup();
+    });
   }
 
   ui.views.profile.replaceChildren(screen);
+}
+
+function openAddToGroup() {
+  const tg = telegram();
+  if (typeof tg.openTelegramLink === 'function') tg.openTelegramLink(ADD_TO_GROUP_URL);
+  else window.open(ADD_TO_GROUP_URL, '_blank');
 }
 
 function groupRow(item) {

@@ -17,7 +17,29 @@
     </div>
   </section>
 
-  <p class="foot" data-ref="empty" data-i18n="profile.empty"></p>
+  <!-- Shown only when the user has no groups yet -->
+  <section class="group onboard" data-ref="onboard">
+    <div class="onboard-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9" cy="8" r="3.2"></circle>
+        <path d="M3 19c0-3.2 2.7-5.4 6-5.4s6 2.2 6 5.4"></path>
+        <path d="M18 8v6M15 11h6"></path>
+      </svg>
+    </div>
+
+    <h2 class="onboard-title" data-i18n="profile.onboard.title"></h2>
+    <p class="onboard-text" data-i18n="profile.onboard.text"></p>
+
+    <ol class="onboard-steps">
+      <li><span class="step-num">1</span><span data-i18n="profile.onboard.step1"></span></li>
+      <li><span class="step-num">2</span><span data-i18n="profile.onboard.step2"></span></li>
+      <li><span class="step-num">3</span><span data-i18n="profile.onboard.step3"></span></li>
+    </ol>
+
+    <button type="button" class="onboard-btn" data-ref="addBtn" data-i18n="profile.onboard.add"></button>
+  </section>
+
   <h2 class="sect" data-ref="groupsTitle" data-i18n="profile.groups"></h2>
   <ul class="list groups" data-ref="groups"></ul>
 </div>
@@ -66,7 +88,6 @@
     min-width: 0;
   }
 
-  /* Headline */
   .profile-name {
     font-size: 20px;
     line-height: 24px;
@@ -79,7 +100,6 @@
     overflow: hidden;
   }
 
-  /* Footnote */
   .profile-username {
     margin-top: 1px;
     font-size: 14px;
@@ -88,7 +108,7 @@
     overflow-wrap: anywhere;
   }
 
-  /* Stat tiles -------------------------------------------------------- */
+  /* Stat ---------------------------------------------------------------- */
 
   .profile-stats {
     position: relative;
@@ -108,7 +128,6 @@
     background: color-mix(in srgb, var(--line) 35%, transparent);
   }
 
-  /* Compact rounded tile with real depth: top highlight, bottom inner shade, soft drop shadow */
   .stat {
     position: relative;
     isolation: isolate;
@@ -118,7 +137,6 @@
     gap: 2px;
   }
 
-  /* Main number */
   .figure {
     font-size: 46px;
     line-height: 46px;
@@ -128,12 +146,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Rating: no glow, only the number carries the accent */
   .stat-primary .figure {
     color: var(--accent-text);
   }
 
-  /* Quiet caption below */
   .stat-label {
     max-width: 100%;
     font-size: 12px;
@@ -142,5 +158,100 @@
     color: var(--hint);
     text-wrap: balance;
     overflow-wrap: anywhere;
+  }
+
+  /* Onboarding (no groups yet) ---------------------------------------- */
+
+  .onboard {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-top: 12px;
+    padding: 20px 16px 16px;
+    border-radius: 16px;
+    text-align: center;
+  }
+
+  .onboard-icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    color: var(--accent-text);
+    background: color-mix(in srgb, var(--accent-text) 14%, transparent);
+  }
+
+  .onboard-title {
+    margin: 12px 0 0;
+    font-size: 17px;
+    line-height: 22px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  .onboard-text {
+    margin: 4px 0 0;
+    max-width: 32ch;
+    font-size: 14px;
+    line-height: 19px;
+    color: var(--hint);
+    text-wrap: balance;
+  }
+
+  .onboard-steps {
+    list-style: none;
+    margin: 16px 0 0;
+    padding: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    text-align: left;
+  }
+
+  .onboard-steps li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .step-num {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-text);
+    background: color-mix(in srgb, var(--accent-text) 14%, transparent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .onboard-btn {
+    margin-top: 18px;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--accent-text);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.12s ease, opacity 0.12s ease;
+  }
+
+  .onboard-btn:active {
+    transform: scale(0.98);
+    opacity: 0.9;
   }
 </style>

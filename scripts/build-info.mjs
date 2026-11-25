@@ -24,7 +24,5 @@ export function getBuildInfo() {
   const hash = git('rev-parse --short HEAD');
   if (!count || !hash) return { version: `${major}.${minor}.0`, commit: 'dev' };
 
-  // Uncommitted changes mean the build is not exactly the commit it names.
-  const dirty = git('status --porcelain') ? '-dirty' : '';
-  return { version: `${major}.${minor}.${count}`, commit: hash + dirty };
+  return { version: `${major}.${minor}.${count}`, commit: hash };
 }

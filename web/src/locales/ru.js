@@ -9,6 +9,12 @@ export default {
   'profile.groups': 'Группы',
   'profile.groupCountLabel': { one: 'группа', few: 'группы', many: 'групп', other: 'группы' },
   'profile.empty': 'Здесь появятся группы, в которых вы открыли Mingly.',
+  'profile.onboard.title': 'Играйте с друзьями в Mingly',
+  'profile.onboard.text': 'Мини-игры прямо в группах.',
+  'profile.onboard.step1': 'Добавьте бота в свою группу',
+  'profile.onboard.step2': 'Откройте Mingly из группы',
+  'profile.onboard.step3': 'Играйте и поднимайтесь в рейтинге',
+  'profile.onboard.add': 'Добавить в группу',
 
   'settings.theme': 'Тема',
   'settings.language': 'Язык',
