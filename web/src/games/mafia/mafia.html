@@ -1,6 +1,6 @@
 <!-- Mafia: templates of the table. Static markup only; the data is filled in with textContent by mafia.js. -->
 
-<!-- The whole table: phase banner, clock, my role, a line of instructions, the players, buttons, notes, journal. -->
+<!-- The whole table: phase banner with the info button, clock, the players, buttons and the sheriff's notes. The role and the composition live in a popup, which opens from the button (and by itself when the match starts). -->
 <template id="board">
   <div class="mf-head" data-ref="head">
     <span class="mf-ico mf-ico-night"><i data-icon="moon" data-size="24"></i></span>
@@ -9,29 +9,36 @@
       <div class="mf-title" data-ref="title"></div>
       <div class="mf-sub" data-ref="sub"></div>
     </div>
+    <button type="button" class="mf-infobtn" data-ref="infoBtn" aria-expanded="false"><i data-icon="info" data-size="20"></i></button>
+  </div>
+  <div class="mf-modal" data-ref="info" hidden>
+    <div class="mf-info" role="dialog" aria-modal="true" aria-labelledby="mf-info-title">
+      <div class="mf-role" data-ref="role" hidden>
+        <div class="mf-role-label" data-ref="roleLabel"></div>
+        <div class="mf-role-name" id="mf-info-title" data-ref="roleName"></div>
+        <div class="mf-role-hint" data-ref="roleHint"></div>
+        <div class="mf-role-mates" data-ref="mates"></div>
+      </div>
+      <div class="mf-comp-title" data-ref="compTitle"></div>
+      <div class="mf-comp" data-ref="comp"></div>
+      <button type="button" class="mf-ok" data-ref="infoOk"></button>
+    </div>
   </div>
   <div class="mf-clock" data-ref="clock"><span data-ref="clockFill"></span></div>
-  <div class="mf-role" data-ref="role" hidden>
-    <div class="mf-role-name" data-ref="roleName"></div>
-    <div class="mf-role-hint" data-ref="roleHint"></div>
-    <div class="mf-role-mates" data-ref="mates"></div>
-  </div>
-  <div class="mf-comp" data-ref="comp"></div>
-  <div class="mf-line" data-ref="line" role="status"></div>
+  <div class="sr-only" data-ref="line" role="status"></div>
   <div class="mf-grid" data-ref="grid"></div>
   <div class="mf-actions" data-ref="actions" hidden></div>
   <div class="mf-notes" data-ref="notes" hidden>
     <div class="mf-notes-title" data-i18n="mf.checks"></div>
     <div data-ref="noteRows"></div>
   </div>
-  <div class="mf-log" data-ref="log"></div>
 </template>
 
 <!-- One player. A button: it can be picked at night or voted for during the day. -->
 <template id="seat">
   <button type="button" class="mf-seat">
     <span class="mf-votes" data-ref="votes"></span>
-    <span class="mf-av" data-ref="avatar"></span>
+    <span class="mf-avwrap"><span data-ref="avatar"></span></span>
     <span class="mf-name" data-ref="name"></span>
     <span class="mf-tag" data-ref="tag"></span>
     <span class="mf-arrow" data-ref="arrow"></span>
@@ -40,5 +47,4 @@
 
 <template id="chip"><span class="mf-chip"></span></template>
 <template id="btn"><button type="button" class="tint"></button></template>
-<template id="logrow"><div class="mf-logrow"></div></template>
 <template id="noterow"><div class="mf-noterow"></div></template>

@@ -1,7 +1,8 @@
 /* ==========================================================================
    Mafia (.mf-*): social deduction game, 5-12 players.
-   The table is a header with the phase and its clock, my role, the players as buttons, a line
-   telling what to do, a few buttons and the journal. Only tokens from styles/tokens.css are
+   The table is a header with the phase, its clock and an info button, the players as buttons and a
+   few buttons. The role and the composition open in a popup from the info button; a player who is
+   out is greyed and labelled. Only tokens from styles/tokens.css are
    used, so both themes work; the only fixed colours are the two of the night glyph.
    ========================================================================== */
 
@@ -11,6 +12,7 @@
 }
 
 .mf-table {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -64,6 +66,72 @@
   min-width: 0;
 }
 
+.mf-infobtn {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--hint);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mf-infobtn.open {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+.mf-infobtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The info popup: a dimmed backdrop over the screen and a card in the middle. A tap on the backdrop
+   closes it (mafia.js). */
+.mf-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.mf-modal[hidden] {
+  display: none;
+}
+
+.mf-info {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 20px 20px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 0 0 0.5px var(--line), 0 16px 40px rgba(0, 0, 0, 0.3);
+}
+
+.mf-ok {
+  min-height: 50px;
+  border-radius: 14px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
 .mf-title {
   font-size: 22px;
   font-weight: 700;
@@ -102,21 +170,34 @@
   transform: scaleX(0);
 }
 
-/* My role: a card; the role's colour is only in its name. ------------------------------------------ */
-
+/* My role, inside the popup: a small label, the role in large type, then what it does. The role's
+   colour is only in its name. */
 .mf-role {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: var(--surface);
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+}
+
+.mf-role[hidden] {
+  display: none;
+}
+
+.mf-role-label {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--hint);
 }
 
 .mf-role-name {
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 22px;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 40px;
+  letter-spacing: -0.02em;
 }
 
 .mf-role[data-role='mafia'] .mf-role-name {
@@ -135,14 +216,31 @@
   color: var(--hint);
 }
 
+.mf-role-mates {
+  margin-top: 4px;
+  color: var(--ink);
+}
+
 .mf-role-mates:empty {
   display: none;
+}
+
+.mf-comp-title {
+  padding-top: 16px;
+  border-top: 0.5px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  color: var(--hint);
 }
 
 /* Who is in the game. */
 .mf-comp {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
+  margin-top: -8px;
   gap: 6px;
 }
 
@@ -153,16 +251,6 @@
   font-size: 13px;
   line-height: 18px;
   color: var(--hint);
-}
-
-/* What to do now. */
-.mf-line {
-  min-height: 22px;
-  padding: 0 8px;
-  font-size: 17px;
-  line-height: 22px;
-  font-weight: 600;
-  text-align: center;
 }
 
 /* Players --------------------------------------------------------------------------------------- */
@@ -228,15 +316,19 @@ button.mf-seat {
 }
 
 /* Dead and departed players. */
-.mf-table .mf-seat.dead {
+.mf-table .mf-seat.out {
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: transparent;
+}
+
+.mf-table .mf-seat.out .mf-avwrap > :first-child {
   opacity: 0.4;
   filter: grayscale(1);
 }
 
-.mf-table .mf-seat.left {
-  opacity: 0.4;
-  box-shadow: inset 0 0 0 1px var(--line);
-  background: transparent;
+.mf-table .mf-seat.out .mf-name,
+.mf-table .mf-seat.out .mf-tag {
+  color: var(--hint);
 }
 
 button.mf-seat:disabled {
@@ -248,7 +340,8 @@ button.mf-seat:focus-visible {
   outline-offset: 2px;
 }
 
-.mf-av {
+.mf-avwrap {
+  position: relative;
   display: inline-flex;
   min-height: 44px;
 }
@@ -348,9 +441,8 @@ button.mf-seat:focus-visible {
   font-weight: 600;
 }
 
-/* Notes and the journal are grouped lists: a card, rows divided by a hairline. */
-.mf-notes,
-.mf-log {
+/* The notes are a grouped list: a card, rows divided by a hairline. */
+.mf-notes {
   padding: 4px 16px;
   border-radius: 16px;
   background: var(--surface);
@@ -360,10 +452,6 @@ button.mf-seat:focus-visible {
   padding-top: 12px;
 }
 
-.mf-log:empty {
-  display: none;
-}
-
 .mf-notes-title {
   margin-bottom: 2px;
   font-size: 13px;
@@ -371,25 +459,18 @@ button.mf-seat:focus-visible {
   color: var(--hint);
 }
 
-.mf-noterow,
-.mf-logrow {
+.mf-noterow {
   padding: 10px 0;
   font-size: 15px;
   line-height: 20px;
   color: var(--hint);
 }
 
-.mf-noterow + .mf-noterow,
-.mf-logrow + .mf-logrow {
+.mf-noterow + .mf-noterow {
   border-top: 0.5px solid var(--line);
 }
 
 .mf-notes .mf-noterow {
-  color: var(--ink);
-}
-
-/* The newest journal entry is the one that matters. */
-.mf-logrow:first-child {
   color: var(--ink);
 }
 
@@ -409,7 +490,7 @@ button.mf-seat:focus-visible {
     height: 40px;
   }
 
-  .mf-av {
+  .mf-avwrap {
     min-height: 36px;
   }
 
@@ -417,16 +498,7 @@ button.mf-seat:focus-visible {
     padding: 8px 4px 6px;
   }
 
-  .mf-role {
-    padding: 10px 14px;
-  }
-
-  .mf-role-hint {
-    display: none;
-  }
-
-  .mf-noterow,
-  .mf-logrow {
+  .mf-noterow {
     padding: 6px 0;
   }
 }
@@ -453,21 +525,21 @@ button.mf-seat:focus-visible {
   40% { transform: scale(1.35); }
 }
 
-@keyframes mf-new {
-  from { transform: translateY(-6px); opacity: 0; }
+@keyframes mf-pop {
+  from { transform: translateY(-6px) scale(0.97); opacity: 0; }
   to   { transform: none; opacity: 1; }
 }
 
 .mf-head.mf-flip { animation: mf-flip 0.35s var(--spring); }
 .mf-seat.mf-fall { animation: mf-fall 0.5s ease-out; }
 .mf-votes.mf-bump { animation: mf-bump 0.3s var(--spring); }
-.mf-logrow.mf-new { animation: mf-new 0.35s ease-out; }
+.mf-modal.mf-pop .mf-info { animation: mf-pop 0.25s var(--spring); }
 
 /* The clock stays because it is information; the rest is decoration. The setting is mirrored on <html> by lib/preferences.js. */
 :root[data-motion='reduced'] .mf-head.mf-flip,
 :root[data-motion='reduced'] .mf-seat.mf-fall,
 :root[data-motion='reduced'] .mf-votes.mf-bump,
-:root[data-motion='reduced'] .mf-logrow.mf-new {
+:root[data-motion='reduced'] .mf-modal.mf-pop .mf-info {
   animation: none;
 }
 

@@ -13,9 +13,7 @@ import { openGroup } from '../room.js';
 
 const makeProfile = page(profileHtml);
 
-// TODO: put the real bot username here (without @)
-const BOT_USERNAME = 'YOUR_BOT_USERNAME';
-const ADD_TO_GROUP_URL = `https://t.me/${BOT_USERNAME}?startgroup=true`;
+const ADD_TO_GROUP_URL = `https://t.me/minglygame?startgroup=true`;
 
 export async function loadHub() {
   const res = await postJson('/api/hub', { initData: telegram().initData });

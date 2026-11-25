@@ -1,10 +1,13 @@
 // Mafia table. Game modules export `render(host, ctx)`.
 // ctx: { view, canAct, send(action), name(id), avatar(id, size?), timer: { totalMs, remaining() } }
 //
-// What is on the table: a banner with the phase and its clock, my role (and my partners, for the
-// mafia), the players as buttons, a line telling what to do now, a few buttons, the sheriff's
-// notebook and the public journal. Everything secret comes from `view`: the server decides who may
-// see what, and `view.moves` tells what I may do, so the client holds no rules.
+// What is on the table: a banner with the phase and its clock, the players as buttons, a few
+// buttons and the sheriff's notebook. My role (and my partners, for the mafia) and what the table
+// is made of are not always on screen: they open in a popup from the info button in the banner,
+// and by themselves when the match starts. A player who is out is greyed and labelled: killed at
+// night, exiled by the vote, or left. Everything secret comes from `view`:
+// the server decides who may see what, and `view.moves` tells what I may do, so the client holds
+// no rules.
 //
 // While the town sleeps every living player looks the same way: a role that does not act at the
 // current step gets "the town sleeps", nobody's screen shows that somebody else is acting.
@@ -21,12 +24,14 @@ const make = parts(html);
 /** The last phase stays on the screen a little longer before the result covers it. */
 export const resultDelayMs = 1500;
 
-/** How many journal lines are shown. */
-const LOG_SHOWN = 6;
 const ROLES = ['mafia', 'sheriff', 'doctor', 'civilian'];
 
 /** host -> what the previous paint showed, to animate only what is new. */
 const memory = new WeakMap();
+/** host -> whether the info card is open; it survives repaints. */
+const infoOpen = new WeakMap();
+/** host -> the tap-away listener of the latest paint. */
+const outside = new WeakMap();
 
 function chip(text, className) {
   const node = make('chip');
@@ -75,13 +80,6 @@ function lineOf(view, ctx) {
   return t('mf.line.watch');
 }
 
-function logText(entry, name, view) {
-  const who = entry.seat === null ? '' : name(view.seats[entry.seat].id);
-  if (entry.kind === 'night') return entry.seat === null ? t('mf.log.nightNone', { day: entry.day }) : t('mf.log.night', { day: entry.day, name: who });
-  if (entry.kind === 'exec') return entry.seat === null ? t('mf.log.execNone', { day: entry.day }) : t('mf.log.exec', { day: entry.day, name: who });
-  return t('mf.log.left', { name: who });
-}
-
 // --- Clock ------------------------------------------------------------------------------------
 
 // A bar that drains over the phase. Phases differ in length, so the total is the phase's own
@@ -99,13 +97,19 @@ function paintClock(r, view, timer) {
 
 // --- Players ----------------------------------------------------------------------------------
 
+/** Why a player is out: killed at night, exiled by the vote, or left the game. */
+function outText(view, seat, i) {
+  if (seat.status === 'left') return t('mf.status.left');
+  const entry = view.log.find((e) => e.seat === i && (e.kind === 'night' || e.kind === 'exec'));
+  return t(entry?.kind === 'exec' ? 'mf.status.exiled' : 'mf.status.killed');
+}
+
 function tagOf(view, seat, i) {
   if (view.phase === 'finished' && seat.role) return { text: t(`mf.role.${seat.role}`), kind: seat.role };
+  if (seat.status !== 'alive') return { text: outText(view, seat, i), kind: 'out' };
   const check = view.checks.find((c) => c.target === i);
   if (check) return { text: t(check.mafia ? 'mf.tag.mafia' : 'mf.tag.clean'), kind: check.mafia ? 'mafia' : 'clean' };
   if (view.role === 'mafia' && seat.role === 'mafia' && i !== view.you) return { text: t('mf.tag.partner'), kind: 'partner' };
-  if (seat.status === 'dead') return { text: t('mf.status.dead'), kind: 'out' };
-  if (seat.status === 'left') return { text: t('mf.status.left'), kind: 'out' };
   return { text: '', kind: '' };
 }
 
@@ -118,8 +122,7 @@ function seatNode(view, ctx, i, memo, first) {
   node.setAttribute('aria-label', ctx.name(seat.id));
 
   const out = seat.status !== 'alive';
-  node.classList.toggle('dead', seat.status === 'dead');
-  node.classList.toggle('left', seat.status === 'left');
+  node.classList.toggle('out', out);
   if (i === view.you) node.classList.add('me');
   if (!first && memo.status[i] === 'alive' && out) node.classList.add('mf-fall');
 
@@ -160,7 +163,7 @@ export function render(host, ctx) {
   const prev = memory.get(host);
   // The first paint (a reconnect) animates nothing; a new match on the same host starts afresh.
   const first = !prev || view.day < prev.day || (prev.finished && view.phase !== 'finished');
-  const memo = first ? { status: view.seats.map((s) => s.status), votes: view.seats.map(() => 0), log: view.log.length, phase: '', step: '' } : prev;
+  const memo = first ? { status: view.seats.map((s) => s.status), votes: view.seats.map(() => 0), phase: '', step: '' } : prev;
 
   const board = make('board');
   const r = refs(board);
@@ -172,17 +175,44 @@ export function render(host, ctx) {
   if (!first && (memo.phase !== view.phase || memo.step !== (view.step ?? ''))) r.head.classList.add('mf-flip');
   paintClock(r, view, timer);
 
-  // My role. A spectator has none; everybody sees what the table is made of.
+  // The info popup: my role (a spectator has none) and what the table is made of. It opens by itself
+  // when the match starts, and after that only when the info button is tapped.
+  if (first) infoOpen.set(host, view.phase === 'intro');
+  const setInfo = (open, animate) => {
+    infoOpen.set(host, open);
+    r.info.hidden = !open;
+    r.infoBtn.setAttribute('aria-expanded', String(open));
+    r.infoBtn.classList.toggle('open', open);
+    if (open && animate) r.info.classList.add('mf-pop');
+  };
+  r.infoOk.textContent = t('mf.gotIt');
+  r.infoOk.addEventListener('click', () => setInfo(false, false));
+  r.infoBtn.setAttribute('aria-label', t('mf.info'));
+  setInfo(infoOpen.get(host) === true, first);
+  r.infoBtn.addEventListener('click', () => setInfo(r.info.hidden, true));
+  // While the popup is open, a tap anywhere outside it only closes it and does nothing more. The board is
+  // rebuilt on every paint, so the listener lives on the host and is replaced each time.
+  const away = (e) => {
+    if (r.info.hidden || e.target.closest('.mf-info, .mf-infobtn')) return;
+    e.stopPropagation();
+    setInfo(false, false);
+  };
+  host.removeEventListener('click', outside.get(host), true);
+  host.addEventListener('click', away, true);
+  outside.set(host, away);
+
   if (view.role) {
     r.role.hidden = false;
     r.role.dataset.role = view.role;
-    r.roleName.textContent = t('mf.you', { role: t(`mf.role.${view.role}`) });
+    r.roleLabel.textContent = t('mf.roleLabel');
+    r.roleName.textContent = t(`mf.role.${view.role}`);
     r.roleHint.textContent = t(`mf.hint.${view.role}`);
     if (view.role === 'mafia') {
       const mates = view.seats.map((s, i) => (s.role === 'mafia' && i !== view.you ? ctx.name(s.id) : null)).filter(Boolean);
       r.mates.textContent = mates.length ? t('mf.partners', { names: mates.join(', ') }) : t('mf.alone');
     }
   }
+  r.compTitle.textContent = t('mf.compTitle');
   for (const role of ROLES) if (view.composition[role] > 0) r.comp.append(chip(t('mf.compChip', { role: t(`mf.role.${role}`), n: view.composition[role] })));
 
   r.line.textContent = lineOf(view, ctx);
@@ -214,15 +244,6 @@ export function render(host, ctx) {
     }
   }
 
-  // The journal, newest first.
-  const shown = view.log.slice(-LOG_SHOWN).reverse();
-  shown.forEach((entry, k) => {
-    const row = make('logrow');
-    row.textContent = logText(entry, name, view);
-    if (!first && view.log.length - k > memo.log) row.classList.add('mf-new');
-    r.log.append(row);
-  });
-
   memory.set(host, {
     day: view.day,
     finished: view.phase === 'finished',
@@ -230,7 +251,6 @@ export function render(host, ctx) {
     step: view.step ?? '',
     status: view.seats.map((s) => s.status),
     votes: view.seats.map((_, i) => view.seats.filter((s) => s.vote === i).length),
-    log: view.log.length,
   });
   host.replaceChildren(board);
 }

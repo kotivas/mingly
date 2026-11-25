@@ -1,5 +1,6 @@
 // Icons from Lucide (https://lucide.dev, ISC license), version 1.73.0. Inner SVG markup only.
 const PATHS = {
+  'info': '<circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" />',
   'user-round': '<circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" />',
   'door-open': '<path d="M10 21H2" /> <path d="M10 3H7a2 2 0 00-2 2v16" /> <path d="M14 12h.01" /> <path d="M19 21V5a2 2 0 00-1.675-1.974l-6.163-1.013A1 1 0 0010 3v18a1 1 0 001.124.992z" /> <path d="M22 21h-3" />',
   'crown-solid': '<path d="M3 7.5l4.7 4.1L12 4.5l4.3 7.1L21 7.5l-1.5 11a1 1 0 0 1-1 .87h-13a1 1 0 0 1-1-.87z" /> <circle cx="12" cy="15" r="1.3" />',
