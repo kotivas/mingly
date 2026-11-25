@@ -585,6 +585,12 @@ export const durak: GameModule<State, Action, View> = {
     return seal(s, ctx);
   },
 
+  // Went out of cards or left: out of the bouts, watching the others.
+  isSpectating(state, playerId) {
+    const seat = state.players.indexOf(playerId);
+    return seat >= 0 && state.status[seat] !== 'in';
+  },
+
   getTurn(state) {
     if (state.phase === 'finished') return { active: [], deadline: null };
     return { active: actors(state).map((i) => idOf(state, i)), deadline: state.deadline };

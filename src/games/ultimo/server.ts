@@ -9,7 +9,8 @@
  *   Wild and wild +4 are always playable and name the new colour.
  * - Skip: the next player loses the turn. Reverse: flips direction (with 2 active players it acts as skip).
  *   +2 / +4: the next player draws 2 / 4 cards and loses the turn; penalties do not stack.
- * - With no playable card you must draw one card; you may play it right away or pass.
+ * - With no playable card you must draw one card; you may also draw with a playable card in hand.
+ *   Either way you may play the drawn card right away or pass.
  * - One match = one deal. A player who empties their hand is done and takes the next free place
  *   (the first one wins); the others play on until only one player still holds cards: that player
  *   is the loser and takes the next place (see PLAY_ON; without it the match ends at the first
@@ -24,7 +25,7 @@
  * Simplifications
  * - The "last card" call is NOT implemented: there is no announcement and no penalty.
  * - Wild +4 is always legal (no "no card of the current colour" restriction).
- * - Drawing is only allowed when no card is playable (see ALLOW_VOLUNTARY_DRAW).
+ * - Drawing is allowed even when a card is playable (see ALLOW_VOLUNTARY_DRAW).
  * - The final card's +2 / +4 penalty still applies, so the victim's points include it.
  * - If both the deck and the discard pile are empty, "draw" simply passes the turn.
  *
@@ -39,7 +40,7 @@ export const TURN_TIMEOUT_MS = 30_000;
 export const MAX_IDLE_TURNS = 2;
 export const HAND_SIZE = 7;
 /** When false, a player holding a playable card cannot draw. */
-export const ALLOW_VOLUNTARY_DRAW = false;
+export const ALLOW_VOLUNTARY_DRAW = true;
 /**
  * When true, a player who empties their hand takes the next place and the others play on until
  * one is left. When false, the match ends as soon as the first player empties their hand.

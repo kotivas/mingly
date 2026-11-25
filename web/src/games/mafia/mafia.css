@@ -1,8 +1,8 @@
 /* ==========================================================================
    Mafia (.mf-*): social deduction game, 5-12 players.
-   The table is a banner with the phase and its clock, my role, the players as buttons, a line
+   The table is a header with the phase and its clock, my role, the players as buttons, a line
    telling what to do, a few buttons and the journal. Only tokens from styles/tokens.css are
-   used, so both themes work; the night is drawn by inverting ink and ground.
+   used, so both themes work; the only fixed colours are the two of the night glyph.
    ========================================================================== */
 
 /* In a match the Ready button is gone: only the tab bar is left to reserve room for. */
@@ -13,46 +13,51 @@
 .mf-table {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
   font-family: var(--font);
   color: var(--ink);
 }
 
-/* Banner ----------------------------------------------------------------------- */
+/* Header: a round glyph for the phase, the title and what is going on. No coloured banner; the
+   glyph is the only thing that changes its colour between night and day. ------------------------- */
 
 .mf-head {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  background: var(--accent-tint);
-  color: var(--accent-text);
-  transition: background 0.3s ease, color 0.3s ease;
-}
-
-/* Night and the intro: the page's ink turned into the background. */
-.mf-table[data-phase='night'] .mf-head,
-.mf-table[data-phase='intro'] .mf-head {
-  background: var(--ink);
-  color: var(--ground);
-}
-
-.mf-table[data-phase='finished'] .mf-head {
-  background: var(--fill);
-  color: var(--ink);
+  min-height: 44px;
 }
 
 .mf-ico {
   display: none;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  transition: background 0.3s ease, color 0.3s ease;
 }
 
+/* Night and the intro: a deep indigo glyph, the same in both themes. */
 .mf-table[data-phase='night'] .mf-ico-night,
-.mf-table[data-phase='intro'] .mf-ico-night,
+.mf-table[data-phase='intro'] .mf-ico-night {
+  display: inline-flex;
+  background: #2b2d52;
+  color: #d7d9ff;
+}
+
 .mf-table[data-phase='day'] .mf-ico-day,
 .mf-table[data-phase='vote'] .mf-ico-day {
   display: inline-flex;
+}
+
+.mf-table[data-phase='finished'] .mf-ico-day {
+  display: inline-flex;
+  background: var(--fill);
+  color: var(--ink);
 }
 
 .mf-phase {
@@ -60,23 +65,25 @@
 }
 
 .mf-title {
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 700;
-  line-height: 22px;
+  line-height: 26px;
+  letter-spacing: -0.01em;
 }
 
 .mf-sub {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
-  line-height: 17px;
-  opacity: 0.8;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--hint);
 }
 
-/* The clock: a bar that drains over the phase (length set per phase from the view). */
+/* The clock: a thin bar that drains over the phase (length set per phase from the view). */
 .mf-clock {
-  height: 4px;
+  height: 3px;
+  margin-top: -4px;
   overflow: hidden;
   border-radius: 2px;
   background: var(--fill);
@@ -95,32 +102,36 @@
   transform: scaleX(0);
 }
 
-/* My role ---------------------------------------------------------------------- */
+/* My role: a card; the role's colour is only in its name. ------------------------------------------ */
 
 .mf-role {
-  padding: 10px 14px;
-  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border-radius: 16px;
   background: var(--surface);
 }
 
-.mf-role[data-role='mafia'] {
-  box-shadow: inset 3px 0 0 var(--danger);
-}
-
-.mf-role[data-role='sheriff'],
-.mf-role[data-role='doctor'] {
-  box-shadow: inset 3px 0 0 var(--accent);
-}
-
 .mf-role-name {
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.mf-role[data-role='mafia'] .mf-role-name {
+  color: var(--danger);
+}
+
+.mf-role[data-role='sheriff'] .mf-role-name,
+.mf-role[data-role='doctor'] .mf-role-name {
+  color: var(--accent-text);
 }
 
 .mf-role-hint,
 .mf-role-mates {
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 15px;
+  line-height: 20px;
   color: var(--hint);
 }
 
@@ -128,6 +139,7 @@
   display: none;
 }
 
+/* Who is in the game. */
 .mf-comp {
   display: flex;
   flex-wrap: wrap;
@@ -135,28 +147,30 @@
 }
 
 .mf-chip {
-  padding: 2px 9px;
-  border-radius: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
   background: var(--fill);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 18px;
   color: var(--hint);
 }
 
+/* What to do now. */
 .mf-line {
-  min-height: 18px;
-  font-size: 14px;
-  line-height: 18px;
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: 17px;
+  line-height: 22px;
   font-weight: 600;
   text-align: center;
 }
 
-/* Players ---------------------------------------------------------------------- */
+/* Players --------------------------------------------------------------------------------------- */
 
 .mf-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
-  gap: 8px;
+  gap: 10px;
 }
 
 /* A button, reset first; the rules below are more specific and win. */
@@ -172,19 +186,21 @@ button.mf-seat {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
-  padding: 10px 6px 8px;
-  border-radius: var(--radius);
+  min-height: 44px;
+  padding: 12px 6px 10px;
+  border-radius: 16px;
   background: var(--surface);
   text-align: center;
   opacity: 1;
-  transition: transform 0.15s var(--spring), box-shadow 0.15s ease;
+  transition: transform 0.15s var(--spring), box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
+/* Players you can act on get a hairline; nothing else on the table is outlined. */
 .mf-table .mf-seat.selectable {
   cursor: pointer;
-  box-shadow: 0 0 0 1.5px var(--line);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .mf-table .mf-seat.selectable:active {
@@ -193,7 +209,8 @@ button.mf-seat {
 
 /* My pick (night) or my vote (day). */
 .mf-table .mf-seat.pick {
-  box-shadow: 0 0 0 3px var(--accent);
+  background-image: linear-gradient(var(--accent-tint), var(--accent-tint));
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 /* The mafia see which player their partners have picked. */
@@ -201,7 +218,7 @@ button.mf-seat {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: var(--radius);
+  border-radius: 16px;
   box-shadow: inset 0 0 0 2px var(--danger);
   pointer-events: none;
 }
@@ -212,13 +229,13 @@ button.mf-seat {
 
 /* Dead and departed players. */
 .mf-table .mf-seat.dead {
-  opacity: 0.45;
+  opacity: 0.4;
   filter: grayscale(1);
 }
 
 .mf-table .mf-seat.left {
-  opacity: 0.45;
-  box-shadow: inset 0 0 0 1.5px var(--line);
+  opacity: 0.4;
+  box-shadow: inset 0 0 0 1px var(--line);
   background: transparent;
 }
 
@@ -233,7 +250,7 @@ button.mf-seat:focus-visible {
 
 .mf-av {
   display: inline-flex;
-  min-height: 40px;
+  min-height: 44px;
 }
 
 .mf-name {
@@ -242,21 +259,22 @@ button.mf-seat:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
+  font-weight: 500;
   line-height: 16px;
 }
 
 .mf-tag {
-  min-height: 16px;
-  padding: 0 7px;
-  border-radius: 8px;
+  min-height: 18px;
+  padding: 0 8px;
+  border-radius: 9px;
   font-size: 12px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 18px;
   color: var(--hint);
 }
 
 .mf-tag:empty {
-  padding: 0;
+  display: none;
 }
 
 .tag-mafia .mf-tag,
@@ -280,13 +298,13 @@ button.mf-seat:focus-visible {
 /* Open voting: how many votes a player has, and whom each one voted for. */
 .mf-votes {
   position: absolute;
-  top: 6px;
-  right: 6px;
+  top: 8px;
+  right: 8px;
   display: grid;
   place-items: center;
   min-width: 20px;
   height: 20px;
-  padding: 0 5px;
+  padding: 0 6px;
   box-sizing: border-box;
   border-radius: 10px;
   background: var(--accent);
@@ -315,83 +333,101 @@ button.mf-seat:focus-visible {
   display: none;
 }
 
-/* Buttons and notes ---------------------------------------------------------------- */
+/* Buttons and notes ------------------------------------------------------------------------------- */
 
 .mf-actions {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .mf-actions button {
-  min-height: 46px;
+  min-height: 50px;
   border-radius: 14px;
+  font-size: 17px;
+  font-weight: 600;
 }
 
-.mf-notes {
-  padding: 10px 14px;
-  border-radius: var(--radius);
+/* Notes and the journal are grouped lists: a card, rows divided by a hairline. */
+.mf-notes,
+.mf-log {
+  padding: 4px 16px;
+  border-radius: 16px;
   background: var(--surface);
 }
 
+.mf-notes {
+  padding-top: 12px;
+}
+
+.mf-log:empty {
+  display: none;
+}
+
 .mf-notes-title {
-  margin-bottom: 4px;
-  font-size: 12px;
+  margin-bottom: 2px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--hint);
 }
 
-.mf-noterow {
-  font-size: 13px;
+.mf-noterow,
+.mf-logrow {
+  padding: 10px 0;
+  font-size: 15px;
   line-height: 20px;
-  text-align: center;
   color: var(--hint);
+}
+
+.mf-noterow + .mf-noterow,
+.mf-logrow + .mf-logrow {
+  border-top: 0.5px solid var(--line);
 }
 
 .mf-notes .mf-noterow {
-  text-align: left;
   color: var(--ink);
 }
 
-/* Journal ------------------------------------------------------------------------ */
-
-.mf-log {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.mf-logrow {
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--hint);
-}
-
+/* The newest journal entry is the one that matters. */
 .mf-logrow:first-child {
   color: var(--ink);
 }
 
-/* Short screens ------------------------------------------------------------------- */
+/* Short screens ------------------------------------------------------------------------------------ */
 
 @media (max-height: 700px) {
   .mf-table {
-    gap: 6px;
+    gap: 8px;
   }
 
   .mf-head {
-    padding: 8px 12px;
+    min-height: 40px;
+  }
+
+  .mf-ico {
+    width: 40px;
+    height: 40px;
   }
 
   .mf-av {
-    min-height: 34px;
+    min-height: 36px;
   }
 
   .mf-table .mf-seat {
-    padding: 6px 4px 5px;
+    padding: 8px 4px 6px;
+  }
+
+  .mf-role {
+    padding: 10px 14px;
   }
 
   .mf-role-hint {
     display: none;
+  }
+
+  .mf-noterow,
+  .mf-logrow {
+    padding: 6px 0;
   }
 }
 

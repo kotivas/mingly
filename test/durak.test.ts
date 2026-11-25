@@ -575,3 +575,10 @@ test('random playouts always finish with a valid outcome and conserve the 36 car
     expect(placements.every((p) => Number.isInteger(p.place) && p.place >= 1)).toBe(true);
   }
 });
+
+test('a player who left only watches, the others do not', () => {
+  const g = durak.onPlayerLeave(durak.init(ids(4), ctxOf(12)), 'p2', ctxOf(12));
+  expect(durak.isSpectating!(g, 'p2')).toBe(true);
+  expect(durak.isSpectating!(g, 'p1')).toBe(false);
+  expect(durak.isSpectating!(g, 'nobody')).toBe(false);
+});

@@ -5,6 +5,14 @@ body,
   overflow-x: clip;
 }
 
+/* No rubber-band scrolling past the ends of the page and no pinch or double-tap zoom (iOS). The viewport
+   meta alone is ignored by iOS, so the gestures are also switched off here. */
+html,
+body {
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
+}
+
 body {
   margin: 0;
   background: var(--ground);

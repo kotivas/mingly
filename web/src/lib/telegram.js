@@ -17,3 +17,18 @@ export function askWriteAccess() {
     // Older clients: no invitations for this user, nothing else is lost.
   }
 }
+
+/**
+ * While a game is on, a swipe down must not collapse or close the Mini App (Bot API 7.7). Back to the
+ * normal behaviour in the lobby, so that the app can still be dismissed with a swipe there.
+ */
+export function lockSwipes(lock) {
+  const tg = telegram();
+  if (!tg?.isVersionAtLeast?.('7.7')) return;
+  try {
+    if (lock) tg.disableVerticalSwipes?.();
+    else tg.enableVerticalSwipes?.();
+  } catch {
+    // Not available on this client.
+  }
+}

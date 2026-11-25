@@ -161,3 +161,18 @@ describe('Ultimo: watching', () => {
     expect(ultimo.isSpectating!(s, 'nobody')).toBe(false);
   });
 });
+
+describe('Ultimo: drawing', () => {
+  it('a player holding a playable card may still draw, then play the drawn card or pass', () => {
+    const s = table([[R(3), Y(7)], [R(8)], [G(4)]]);
+    expect(ultimo.getView(s, 'a').canDraw).toBe(true);
+    const res = ultimo.applyAction(s, 'a', { type: 'draw' }, ctx());
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.state.hands[0]).toHaveLength(3);
+    expect(ultimo.getView(res.state, 'a').canDraw).toBe(false);
+    expect(ultimo.getView(res.state, 'a').canPass).toBe(true);
+    const again = ultimo.applyAction(res.state, 'a', { type: 'draw' }, ctx());
+    expect(again.ok).toBe(false);
+  });
+});

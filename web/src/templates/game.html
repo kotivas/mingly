@@ -15,10 +15,17 @@
 </div>
 
 <style>
-  /* A fixed strip above the board holds the watchers chip. */
+  /* A fixed strip above the board holds the watchers chip. The screen is exactly as tall as the window
+     (the tab bar floats over its bottom padding), so the page itself never scrolls or bounces while a
+     game is on. Only a very small phone, where the table does not fit, scrolls inside this box. */
   .screen.game-screen {
     position: relative;
+    box-sizing: border-box;
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding-top: calc(44px + var(--safe-top));
+    padding-bottom: calc(72px + var(--safe-bottom));
   }
 
   .watch-note {
