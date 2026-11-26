@@ -9,6 +9,8 @@ export interface LobbyUser {
   /** Chat tag or admin title, from Telegram. */
   tag: string | null;
   isAdmin: boolean;
+  /** The picture of the nameplate the player wears (a path on the site), if any. */
+  nameplate?: string | null;
 }
 
 /** Player-count limits of the game that will be started. */
@@ -41,6 +43,7 @@ export interface LobbyPlayerView {
   photoUrl: string | null;
   tag: string | null;
   isAdmin: boolean;
+  nameplate: string | null;
   online: boolean;
   ready: boolean;
   inMatch: boolean;
@@ -163,6 +166,14 @@ export class Room {
       vote: null,
       offlineSince: null,
     });
+  }
+
+  /** A player in the room put a nameplate on or took it off. False when they are not here. */
+  setNameplate(userId: number, nameplate: string | null): boolean {
+    const p = this.presence.get(userId);
+    if (!p) return false;
+    p.user = { ...p.user, nameplate };
+    return true;
   }
 
   connectionClosed(userId: number, nowMs: number): void {
@@ -381,6 +392,7 @@ export class Room {
         photoUrl: p.user.photoUrl,
         tag: p.user.tag,
         isAdmin: p.user.isAdmin,
+        nameplate: p.user.nameplate ?? null,
         online: p.connections > 0,
         ready: p.ready,
         inMatch: inMatch.has(p.user.userId),

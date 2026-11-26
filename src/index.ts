@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { Api } from 'grammy';
 import { AuthService } from './auth/service.js';
 import { createInviteSender } from './bot/invites.js';
+import { CosmeticsService } from './cosmetics/service.js';
 import { InviteService } from './invites/service.js';
 import { createBot } from './bot/index.js';
 import { loadConfig } from './config.js';
@@ -34,6 +35,7 @@ const auth = new AuthService({
   sessionTtlSec: config.sessionTtlSec,
   initDataMaxAgeSec: config.initDataMaxAgeSec,
   testGroupChatId: config.testGroupChatId,
+  ownerTelegramId: config.adminTelegramId,
   onError: (err) => console.error('Membership check failed', err),
 });
 
@@ -55,6 +57,8 @@ if (config.testGroupChatId !== null) {
 }
 
 const hub = new LobbyHub({ games: gameOptions, testGames: testGameOptions });
+// What a player wears is shown in the rooms they are in at once.
+const cosmetics = new CosmeticsService({ pool, onNameplateChange: (userId, file) => hub.setNameplate(userId, file) });
 // A voted game is shown for a moment before its match begins (the clients play the reveal).
 const runner = new MatchRunner({ pool, hub, games, rate: applyMatchRating, startDelayMs: 2200 });
 
@@ -88,6 +92,7 @@ const app = await buildServer({
   hub,
   matches: runner,
   invites,
+  cosmetics,
   groupPhotos: createGroupPhotos({ pool, api, botToken: config.botToken, log: (message) => console.warn(message) }),
   publicDir: fileURLToPath(new URL('../dist/public/', import.meta.url)),
   logger: true,

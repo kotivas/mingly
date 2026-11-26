@@ -197,6 +197,22 @@ describe.skipIf(!TEST_DATABASE_URL)('AuthService (postgres)', () => {
     expect((await db.pool.query('SELECT count(*)::int AS n FROM users')).rows[0].n).toBe(before);
   });
 
+  it('hub: only the configured owner is marked as owner', async () => {
+    const asOwner = new AuthService({
+      pool: db.pool,
+      members,
+      botToken: TEST_BOT_TOKEN,
+      sessionSecret: SECRET,
+      sessionTtlSec: 3600,
+      initDataMaxAgeSec: 86_400,
+      nowSec: () => NOW,
+      ownerTelegramId: 42,
+    });
+    expect((await auth.hub(init({ user: { id: 42, first_name: 'Test' } }))).owner).toBe(false);
+    expect((await asOwner.hub(init({ user: { id: 42, first_name: 'Test' } }))).owner).toBe(true);
+    expect((await asOwner.hub(init({ user: { id: 43, first_name: 'Other' } }))).owner).toBe(false);
+  });
+
   it('hub: a user the platform has never seen gets an empty page', async () => {
     const hub = await auth.hub(init({ user: { id: 777, first_name: 'New' } }));
     expect(hub).toMatchObject({ groups: [], averageRating: null });

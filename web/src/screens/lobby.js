@@ -94,6 +94,11 @@ function playerRow(p) {
   else if (p.tag) addNote(r.title, p.tag, 'tag');
   r.end.textContent = end;
   if (!p.online) li.classList.add('offline');
+  // A nameplate (a picture path the server took from its catalogue) is the background of the row.
+  if (p.nameplate) {
+    li.classList.add('plated');
+    li.style.backgroundImage = `url("${p.nameplate}")`;
+  }
   return li;
 }
 

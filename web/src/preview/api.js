@@ -39,11 +39,31 @@ function invitableNow() {
   }).sort((a, b) => Number(a.waitSec !== null) - Number(b.waitSec !== null));
 }
 
+// The cosmetics shop of the platform owner, kept in memory like the rest of the preview.
+const SHOP = [
+  { id: 'malina', slot: 'nameplate', name: 'Малина', file: '/cosmetics/nameplates/malina.webp', preview: '/cosmetics/nameplates/malina-preview.webp', price: 0 },
+];
+const shop = { owned: new Set(), worn: null };
+
+/** The picture of the nameplate worn in the preview, for the lobby. */
+export const wornNameplate = () => SHOP.find((i) => i.id === shop.worn)?.file ?? null;
+
+const shopView = () => ({ items: SHOP.map((i) => ({ ...i, owned: shop.owned.has(i.id), equipped: shop.worn === i.id })) });
+
 function route(method, path, body, headers) {
+  if (method === 'POST' && path === '/api/cosmetics') return shopView();
+  if (method === 'POST' && path === '/api/cosmetics/buy') {
+    if (SHOP.some((i) => i.id === body?.id)) shop.owned.add(body.id);
+    return shopView();
+  }
+  if (method === 'POST' && path === '/api/cosmetics/equip') {
+    shop.worn = body?.id && shop.owned.has(body.id) ? body.id : null;
+    return shopView();
+  }
   if (method === 'POST' && path === '/api/hub') {
     const rated = GROUPS.filter((g) => g.gamesPlayed > 0);
     const average = rated.length ? Math.round(rated.reduce((sum, g) => sum + g.rating, 0) / rated.length) : null;
-    return { user: ME, averageRating: average, groups: GROUPS.map(({ wins, ...g }) => g) };
+    return { user: ME, averageRating: average, groups: GROUPS.map(({ wins, ...g }) => g), owner: true };
   }
   if (method === 'POST' && path === '/api/auth') {
     const group = groupById(body?.room);

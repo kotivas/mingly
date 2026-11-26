@@ -1,0 +1,155 @@
+/* Style tab: the player's card with a nameplate, and the shop under it. ---------------------------- */
+
+/* A nameplate is the row's background picture. Plates are made dark, so the text on them is white. */
+.list > li.plated {
+  background-color: #3a1030;
+  background-position: center;
+  background-size: cover;
+  color: #ffffff;
+}
+
+.list > li.plated .row-end.ready {
+  color: #ffffff;
+}
+
+.list > li.plated .note {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.plates {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.plate {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: box-shadow 0.15s ease;
+}
+
+/* The nameplate shown on the card above gets the outline. */
+.plate.shown {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+button.plate-pic {
+  all: unset;
+  display: block;
+  aspect-ratio: 358 / 56;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--fill);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s var(--spring);
+}
+
+button.plate-pic:active {
+  transform: scale(0.98);
+}
+
+button.plate-pic:focus-visible,
+button.plate-action:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.plate-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.plate-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px 0 4px;
+}
+
+.plate-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+/* The action button: the price with the Telegram Stars icon, or Wear / Take off. */
+button.plate-action {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 84px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s var(--spring), background-color 0.15s ease;
+}
+
+button.plate-action:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+button.plate-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The second tap of a purchase. */
+button.plate-action.confirm {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+button.plate-action.off {
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.plate-star {
+  display: inline-flex;
+}
+
+.plate-star[hidden] {
+  display: none;
+}
+
+.plate-star .icon {
+  fill: #f6b800;
+  stroke: none;
+}
+
+.plates-note {
+  all: unset;
+  display: block;
+  padding: 16px;
+  text-align: center;
+  color: var(--hint);
+  cursor: pointer;
+}
+
+.list > li.plated.offline {
+  opacity: 0.6;
+}

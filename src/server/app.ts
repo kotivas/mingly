@@ -5,6 +5,7 @@ import Fastify, { type FastifyError, type FastifyInstance, type FastifyReply, ty
 import { AuthError, type AuthService } from '../auth/service.js';
 import type { LobbyHub } from '../lobby/hub.js';
 import type { MatchPort } from '../match/runner.js';
+import { CosmeticsError, type CosmeticsService } from '../cosmetics/service.js';
 import { InviteError, type InviteService } from '../invites/service.js';
 import { RateLimiter, type RateLimitRule } from './rateLimit.js';
 import { registerLobbySocket, type LobbySocketOptions } from './ws.js';
@@ -13,7 +14,7 @@ import { registerLobbySocket, type LobbySocketOptions } from './ws.js';
  * Per-client-address limits of the HTTP API, per minute. Generous on purpose: many players share one
  * address behind a mobile carrier's NAT, and the client calls /api/group-photo once per group.
  */
-export type RateLimitName = 'auth' | 'hub' | 'me' | 'photo' | 'invite';
+export type RateLimitName = 'auth' | 'hub' | 'me' | 'photo' | 'invite' | 'cosmetics';
 
 export const DEFAULT_RATE_LIMITS: Record<RateLimitName, RateLimitRule> = {
   auth: { max: 30, windowMs: 60_000 },
@@ -21,6 +22,7 @@ export const DEFAULT_RATE_LIMITS: Record<RateLimitName, RateLimitRule> = {
   me: { max: 60, windowMs: 60_000 },
   photo: { max: 120, windowMs: 60_000 },
   invite: { max: 30, windowMs: 60_000 },
+  cosmetics: { max: 60, windowMs: 60_000 },
 };
 
 export interface ServerDeps {
@@ -30,6 +32,8 @@ export interface ServerDeps {
   groupPhotos?: GroupPhotos;
   /** Invitations to the room; without it the /api/invite routes do not exist. */
   invites?: InviteService;
+  /** The shop of cosmetics (platform owner only for now); without it the /api/cosmetics routes do not exist. */
+  cosmetics?: CosmeticsService;
   publicDir: string;
   logger?: boolean;
   /**
@@ -76,6 +80,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
 
   app.setErrorHandler((err: FastifyError, req, reply) => {
     if (err instanceof AuthError) return reply.code(err.status).send({ error: err.code });
+    if (err instanceof CosmeticsError) return reply.code(err.status).send({ error: err.code });
     if (err instanceof InviteError) {
       return reply.code(err.status).send({ error: err.code, ...(err.waitSec ? { waitSec: err.waitSec } : {}) });
     }
@@ -137,6 +142,57 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     },
     async (req) => deps.auth.hub(req.body.initData),
   );
+
+  if (deps.cosmetics) {
+    const shop = deps.cosmetics;
+    const initDataSchema = { type: 'string', minLength: 1, maxLength: 8192 } as const;
+
+    app.post<{ Body: { initData: string } }>(
+      '/api/cosmetics',
+      {
+        onRequest: limit('cosmetics'),
+        schema: { body: { type: 'object', required: ['initData'], additionalProperties: false, properties: { initData: initDataSchema } } },
+      },
+      async (req) => shop.view(deps.auth.requireOwner(req.body.initData)),
+    );
+
+    app.post<{ Body: { initData: string; id: string } }>(
+      '/api/cosmetics/buy',
+      {
+        onRequest: limit('cosmetics'),
+        schema: {
+          body: {
+            type: 'object',
+            required: ['initData', 'id'],
+            additionalProperties: false,
+            properties: { initData: initDataSchema, id: { type: 'string', minLength: 1, maxLength: 64 } },
+          },
+        },
+      },
+      async (req) => shop.buy(deps.auth.requireOwner(req.body.initData), req.body.id),
+    );
+
+    // `id` is the item to wear; null takes the slot's item off.
+    app.post<{ Body: { initData: string; slot: 'nameplate'; id: string | null } }>(
+      '/api/cosmetics/equip',
+      {
+        onRequest: limit('cosmetics'),
+        schema: {
+          body: {
+            type: 'object',
+            required: ['initData', 'slot', 'id'],
+            additionalProperties: false,
+            properties: {
+              initData: initDataSchema,
+              slot: { type: 'string', enum: ['nameplate'] },
+              id: { type: ['string', 'null'], minLength: 1, maxLength: 64 },
+            },
+          },
+        },
+      },
+      async (req) => shop.equip(deps.auth.requireOwner(req.body.initData), req.body.slot, req.body.id),
+    );
+  }
 
   app.get('/api/me', { onRequest: limit('me') }, async (req) => {
     const claims = deps.auth.verifyToken(bearerToken(req.headers.authorization));

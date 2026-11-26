@@ -9,19 +9,24 @@ import * as haptic from '../lib/haptics.js';
 import { state, ui, g, scrolls } from '../state.js';
 import { loadHub } from './profile.js';
 import { onReadyClick } from './lobby.js';
+import { renderStyle } from './style.js';
 
 const makeShell = page(shellHtml);
 
-const TAB_ICONS = { profile: 'user-round', group: 'door-open', settings: 'settings' };
+const TAB_ICONS = { profile: 'user-round', group: 'door-open', style: 'palette', settings: 'settings' };
 
 function tabOrder() {
-  return state.group ? ['profile', 'group', 'settings'] : ['profile', 'settings'];
+  const tabs = ['profile'];
+  if (state.group) tabs.push('group');
+  if (state.owner) tabs.push('style');
+  tabs.push('settings');
+  return tabs;
 }
 
 export function buildShell(root) {
   const shell = makeShell();
   const r = refs(shell);
-  ui.views = { profile: r.profile, group: r.group, settings: r.settings };
+  ui.views = { profile: r.profile, group: r.group, style: r.style, settings: r.settings };
   ui.bar = r.bar;
   ui.button = r.ready;
   ui.tabs = r.tabs;
@@ -89,6 +94,7 @@ export function showTab(next, { silent = false } = {}) {
   updateBar();
   if (!silent) haptic.select();
   if (next === 'profile') loadHub();
+  if (next === 'style') renderStyle();
 }
 
 /** The Ready bar floats above the tab bar, in the lobby only. */

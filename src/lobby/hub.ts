@@ -117,6 +117,13 @@ export class LobbyHub {
     }
   }
 
+  /** A player changed their nameplate: every room they are in shows it at once. */
+  setNameplate(userId: number, nameplate: string | null): void {
+    for (const [groupId, room] of this.rooms) {
+      if (room.setNameplate(userId, nameplate)) this.afterChange(groupId, room);
+    }
+  }
+
   /** The users with at least one open connection to the group, each once. */
   onlineUsers(groupId: number): number[] {
     const ids = new Set<number>();

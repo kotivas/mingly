@@ -2,6 +2,7 @@
 
 export const state = {
   hub: null, // personal data for the profile tab
+  owner: false, // the platform owner: the Style tab is shown to this user only
   tab: 'profile',
   group: null, // { publicId, title } once a room is opened
   openToken: 0, // invalidates an open that was superseded by another one
@@ -43,4 +44,4 @@ export const photos = new Map();
 export const ui = {};
 /** Elements of the open group's room (lobby, vote and match screens). */
 export const g = {};
-export const scrolls = { profile: 0, group: 0, settings: 0 };
+export const scrolls = { profile: 0, group: 0, style: 0, settings: 0 };

@@ -19,6 +19,7 @@ import {
 } from '../db/repo.js';
 import type { ChatMemberLookup } from '../telegram/members.js';
 import { InitDataError, validateInitData } from './initData.js';
+import { equippedNameplateFile } from '../cosmetics/service.js';
 import { SessionError, signSession, verifySession, type SessionClaims } from './session.js';
 
 export type AuthErrorCode =
@@ -28,7 +29,8 @@ export type AuthErrorCode =
   | 'unknown_room'
   | 'not_a_member'
   | 'room_unavailable'
-  | 'invalid_session';
+  | 'invalid_session'
+  | 'forbidden';
 
 const HTTP_STATUS: Record<AuthErrorCode, number> = {
   invalid_init_data: 401,
@@ -38,6 +40,7 @@ const HTTP_STATUS: Record<AuthErrorCode, number> = {
   not_a_member: 403,
   room_unavailable: 503,
   invalid_session: 401,
+  forbidden: 403,
 };
 
 export class AuthError extends Error {
@@ -68,6 +71,8 @@ export interface Hub {
   /** Mean rating over the groups where the user has played; null before the first game. */
   averageRating: number | null;
   groups: GroupStanding[];
+  /** True for the platform owner (ADMIN_ID): the app shows the Style tab to this user only. */
+  owner: boolean;
 }
 
 export interface SocketIdentity {
@@ -96,6 +101,8 @@ export interface AuthDeps {
   onError?: (err: unknown) => void;
   /** Telegram chat id of the test group, if any. */
   testGroupChatId?: number | null;
+  /** Telegram id of the platform owner (ADMIN_ID), if any. */
+  ownerTelegramId?: number | null;
 }
 
 const PUBLIC_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -188,10 +195,10 @@ export class AuthService {
    * Personal page for a Mini App opened outside a group: the groups the user has played in.
    * Needs only valid initData; it reads, never writes, and exposes only the caller's own data.
    */
-  async hub(rawInitData: string): Promise<Hub> {
-    let init;
+  /** Validates Mini App initData; throws AuthError when it is forged or expired. */
+  private readInit(rawInitData: string) {
     try {
-      init = validateInitData(rawInitData, this.deps.botToken, {
+      return validateInitData(rawInitData, this.deps.botToken, {
         maxAgeSec: this.deps.initDataMaxAgeSec,
         nowSec: this.now(),
       });
@@ -201,13 +208,25 @@ export class AuthService {
       }
       throw err;
     }
+  }
+
+  /** The Telegram id of the platform owner behind valid initData; anybody else gets `forbidden`. */
+  requireOwner(rawInitData: string): number {
+    const id = this.readInit(rawInitData).user.id;
+    if (this.deps.ownerTelegramId == null || id !== this.deps.ownerTelegramId) throw new AuthError('forbidden');
+    return id;
+  }
+
+  async hub(rawInitData: string): Promise<Hub> {
+    const init = this.readInit(rawInitData);
     const { firstName, lastName, username, photoUrl } = init.user;
     const groups = await listGroups(this.deps.pool, init.user.id);
     const played = groups.filter((g) => g.gamesPlayed > 0);
     const averageRating = played.length
       ? Math.round(played.reduce((sum, g) => sum + g.rating, 0) / played.length)
       : null;
-    return { user: { firstName, lastName, username, photoUrl }, averageRating, groups };
+    const owner = this.deps.ownerTelegramId != null && init.user.id === this.deps.ownerTelegramId;
+    return { user: { firstName, lastName, username, photoUrl }, averageRating, groups, owner };
   }
 
   /** Validate a bearer token and return its claims. */
@@ -254,6 +273,7 @@ export class AuthService {
         photoUrl: rows.user.photoUrl,
         tag: info.tag,
         isAdmin: info.isAdmin,
+        nameplate: await equippedNameplateFile(d.pool, rows.user.telegramId),
       },
     };
   }

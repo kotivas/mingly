@@ -1,0 +1,29 @@
+<!-- Style tab (visible to the platform owner only): the player's card as the lobby shows it, and a
+     shop of nameplates under it. screens/style.js fills it in. -->
+<template id="screen">
+  <div class="screen">
+    <header class="head">
+      <h1 data-i18n="tab.style"></h1>
+    </header>
+    <ul class="list style-me" data-ref="me"></ul>
+    <h2 class="sect" data-i18n="style.plates"></h2>
+    <div class="plates" data-ref="plates"></div>
+  </div>
+</template>
+
+<!-- One nameplate of the shop: its picture (a tap tries it on the card), its name and one button:
+     the price in Telegram Stars, then Wear or Take off once it is owned. -->
+<template id="plate">
+  <div class="plate">
+    <button type="button" class="plate-pic" data-ref="picBtn">
+      <img alt="" decoding="async" loading="lazy" data-ref="pic" />
+    </button>
+    <div class="plate-info">
+      <span class="plate-name" data-ref="name"></span>
+      <button type="button" class="plate-action" data-ref="action">
+        <span data-ref="label"></span>
+        <span class="plate-star" data-ref="star"><i data-icon="star-solid" data-size="14"></i></span>
+      </button>
+    </div>
+  </div>
+</template>

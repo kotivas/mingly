@@ -3,6 +3,12 @@ export default {
   'tab.profile': 'Profile',
   'tab.group': 'Room',
   'tab.settings': 'Settings',
+  'tab.style': 'Style',
+  'style.plates': 'Player cards',
+  'style.wear': 'Wear',
+  'style.takeOff': 'Take off',
+  'style.confirm': 'Confirm',
+  'style.error': 'Could not load',
 
   'profile.average': 'Average rating',
   'profile.average.empty': 'Your rating appears after the first game',

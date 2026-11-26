@@ -3,6 +3,12 @@ export default {
   'tab.profile': 'Профиль',
   'tab.group': 'Комната',
   'tab.settings': 'Настройки',
+  'tab.style': 'Стиль',
+  'style.plates': 'Карточки игрока',
+  'style.wear': 'Надеть',
+  'style.takeOff': 'Снять',
+  'style.confirm': 'Подтвердить',
+  'style.error': 'Не удалось загрузить',
 
   'profile.average': 'Средний рейтинг',
   'profile.average.empty': 'Рейтинг появится после первой игры',

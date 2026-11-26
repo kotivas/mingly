@@ -3,6 +3,7 @@
 // Only tic-tac-toe has a match here; whichever game wins the vote, tic-tac-toe is played. The
 // turn timer is drawn but never runs out. To preview another game's board, add its views to Room.
 import { ME, OTHERS, GAMES, GROUPS } from './data.js';
+import { wornNameplate } from './api.js';
 
 const VOTE_MS = 12_000;
 const TURN_MS = 30_000;
@@ -21,6 +22,7 @@ class Room {
       userId: p.id, firstName: p.firstName, lastName: p.lastName ?? null, username: p.username ?? null,
       photoUrl: null, tag: p.tag ?? null, isAdmin: p.isAdmin ?? false,
       online: p.online ?? true, ready: false, inMatch: false, vote: null,
+      nameplate: p.id === ME.id ? wornNameplate() : null,
     }));
   }
 

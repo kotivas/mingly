@@ -10,6 +10,7 @@ import * as haptic from '../lib/haptics.js';
 import { telegram } from '../lib/telegram.js';
 import { state, ui } from '../state.js';
 import { openGroup } from '../room.js';
+import { renderTabbar } from './shell.js';
 
 const makeProfile = page(profileHtml);
 
@@ -19,6 +20,12 @@ export async function loadHub() {
   const res = await postJson('/api/hub', { initData: telegram().initData });
   if (res.error) return { error: res.error };
   state.hub = res.body;
+  // The Style tab belongs to the platform owner; the tab bar is rebuilt when that changes.
+  const owner = res.body.owner === true;
+  if (owner !== state.owner) {
+    state.owner = owner;
+    renderTabbar();
+  }
   renderHub();
   return { ok: true };
 }
