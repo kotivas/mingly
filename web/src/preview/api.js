@@ -41,7 +41,7 @@ function invitableNow() {
 
 // The cosmetics shop of the platform owner, kept in memory like the rest of the preview.
 const SHOP = [
-  { id: 'malina', slot: 'nameplate', name: 'Малина', file: '/cosmetics/nameplates/malina.webp', preview: '/cosmetics/nameplates/malina-preview.webp', price: 0 },
+  { id: 'malina', slot: 'nameplate', name: { ru: 'Малина', en: 'Raspberry' }, file: '/cosmetics/nameplates/malina.webp', preview: '/cosmetics/nameplates/malina-preview.webp', price: 0 },
 ];
 const shop = { owned: new Set(), worn: null };
 

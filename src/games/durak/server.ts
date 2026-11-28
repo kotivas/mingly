@@ -36,7 +36,15 @@
 //   discarded. If he was the attacker or defender, the bout is cancelled (table discarded) and
 //   the next player clockwise attacks.
 //
-// Simplification: no "переводной" transfers.
+// Two games share this module: classic Durak, and Transfer Durak ("переводной дурак"), which adds
+// one move for the defender:
+// - Transfer: while no card of the bout has been beaten, the defender may play a card of the rank
+//   of the cards on the table. It joins the attack and the bout moves on to the next player: he
+//   becomes the defender and the one who transferred becomes the attacker (the others may throw in
+//   as usual). It is allowed only when the new defender holds enough cards for everything that
+//   lies on the table, within the usual limit of 6 (5 in the first bout). A bout can be
+//   transferred again and again, also back to the first attacker. Once the defender has beaten a
+//   card or has said "take", transfers are over.
 
 import type { GameContext, GameModule, PlayerId } from '../plugin.js';
 
@@ -98,7 +106,8 @@ export type Action =
   | { type: 'attack'; cards: number[] } // lead or throw in
   | { type: 'defend'; card: number; target: number } // target = index of the open card in `table`
   | { type: 'take' }
-  | { type: 'pass' };
+  | { type: 'pass' }
+  | { type: 'transfer'; card: number }; // Transfer Durak only: pass the attack on to the next player
 
 /** What the viewer may do right now; computed by the server so that the client holds no rules. */
 export interface Moves {
@@ -106,6 +115,8 @@ export interface Moves {
   attack: { cards: number[]; max: number; sameRank: boolean } | null;
   /** For every open card on the table the hand cards that beat it (empty unless defending). */
   defend: { target: number; cards: number[] }[];
+  /** Hand cards the defender may transfer the attack with (always empty in classic Durak). */
+  transfer: number[];
   take: boolean;
   pass: boolean;
 }
@@ -173,6 +184,21 @@ function openCards(s: State): number[] {
     if (p.d === null) open.push(i);
   });
   return open;
+}
+
+/**
+ * Cards of the defender's hand that may pass the attack on. While nothing is beaten every card on
+ * the table has the same rank; the new defender must be able to answer all of them.
+ */
+function transferCards(s: State, seat: number): number[] {
+  if (s.phase !== 'fight' || s.taking || seat !== s.defender) return [];
+  const first = s.table[0];
+  if (!first || s.table.some((p) => p.d !== null || rankOf(p.a) !== rankOf(first.a))) return [];
+  const next = nextIn(s, seat);
+  if (next < 0) return [];
+  const limit = Math.min(s.bout === 1 ? FIRST_BOUT_LIMIT : BOUT_LIMIT, handOf(s, next).length);
+  if (s.table.length + 1 > limit) return [];
+  return handOf(s, seat).filter((c) => rankOf(c) === rankOf(first.a));
 }
 
 function defenseOptions(s: State, seat: number): { target: number; cards: number[] }[] {
@@ -420,10 +446,17 @@ function seal(s: State, ctx: GameContext, keep = false): State {
 
 // --- Module -------------------------------------------------------------------------------
 
-export const durak: GameModule<State, Action, View> = {
+export interface Variant {
+  id: string;
+  title: string;
+  /** Transfer Durak: the defender may pass the attack on. */
+  transfer: boolean;
+}
+
+const createDurak = (variant: Variant): GameModule<State, Action, View> => ({
   manifest: {
-    id: 'durak',
-    title: 'Durak',
+    id: variant.id,
+    title: variant.title,
     minPlayers: 2,
     maxPlayers: 6,
     ratingWeight: 0.7,
@@ -489,6 +522,7 @@ export const durak: GameModule<State, Action, View> = {
     const r = raw as Record<string, unknown>;
     if (r.type === 'take') return { type: 'take' };
     if (r.type === 'pass') return { type: 'pass' };
+    if (r.type === 'transfer' && variant.transfer && isCard(r.card)) return { type: 'transfer', card: r.card };
     if (r.type === 'attack' && Array.isArray(r.cards)) {
       const cards: unknown[] = r.cards;
       const valid = cards.length >= 1 && cards.length <= BOUT_LIMIT && cards.every(isCard) && new Set(cards).size === cards.length;
@@ -516,6 +550,18 @@ export const durak: GameModule<State, Action, View> = {
     if (action.type === 'take') {
       if (!defending) return { ok: false, error: 'wrong_phase' };
       startTaking(s);
+    } else if (action.type === 'transfer') {
+      if (!variant.transfer || !defending) return { ok: false, error: 'wrong_phase' };
+      const hand = handOf(s, seat);
+      if (!hand.includes(action.card)) return { ok: false, error: 'not_in_hand' };
+      if (!transferCards(s, seat).includes(action.card)) return { ok: false, error: 'cannot_transfer' };
+      hand.splice(hand.indexOf(action.card), 1);
+      s.table.push({ a: action.card, d: null });
+      // The attack moves on: the one who transferred now attacks, the next player defends.
+      s.attacker = seat;
+      s.defender = nextIn(s, seat);
+      s.cap = Math.min(s.bout === 1 ? FIRST_BOUT_LIMIT : BOUT_LIMIT, handOf(s, s.defender).length);
+      s.passed = s.players.map(() => false);
     } else if (action.type === 'defend') {
       if (!defending) return { ok: false, error: 'wrong_phase' };
       const open = s.table[action.target];
@@ -605,11 +651,12 @@ export const durak: GameModule<State, Action, View> = {
     let moves: View['moves'] = null;
     if (live && seat >= 0 && actors(s).includes(seat)) {
       if (seat === s.defender) {
-        moves = { attack: null, defend: defenseOptions(s, seat), take: true, pass: false };
+        moves = { attack: null, defend: defenseOptions(s, seat), transfer: transferCards(s, seat), take: true, pass: false };
       } else {
         moves = {
           attack: { cards: legalThrows(s, seat), max: room(s), sameRank: s.phase === 'lead' },
           defend: [],
+          transfer: [],
           take: false,
           pass: s.phase === 'fight',
         };
@@ -680,4 +727,8 @@ export const durak: GameModule<State, Action, View> = {
     });
     return { placements, stats };
   },
-};
+});
+
+export const durak = createDurak({ id: 'durak', title: 'Durak', transfer: false });
+/** Durak with the "перевод": a defender who has beaten nothing yet may pass the attack on. */
+export const durakTransfer = createDurak({ id: 'durak-transfer', title: 'Transfer Durak', transfer: true });

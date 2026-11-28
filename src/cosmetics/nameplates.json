@@ -1,7 +1,10 @@
 [
   {
     "id": "malina",
-    "name": "Малина",
+    "name": {
+      "ru": "Малина",
+      "en": "Raspberry"
+    },
     "file": "/cosmetics/nameplates/malina.webp",
     "preview": "/cosmetics/nameplates/malina-preview.webp",
     "price": 0

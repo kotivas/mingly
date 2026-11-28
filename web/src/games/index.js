@@ -14,4 +14,4 @@ import './ultimo/ultimo.css';
 import './durak/durak.css';
 import './mafia/mafia.css';
 
-export const GAMES = { tictactoe, blackjack, ultimo, durak, mafia};
+export const GAMES = { tictactoe, blackjack, ultimo, durak, 'durak-transfer': durak, mafia };

@@ -172,6 +172,7 @@ export default {
   'ul.cancel': 'Cancel',
 
   'game.name.durak': 'Durak',
+  'game.name.durak-transfer': 'Transfer Durak',
 
   // Status line
   'dk.line.lead': 'Your move — one card or several of the same rank',
@@ -191,6 +192,7 @@ export default {
 
   // Buttons
   'dk.take': 'Take',
+  'dk.transfer': 'Transfer',
   'dk.play': 'Play',
   'dk.playCount': 'Play ({n})',
   'dk.pass': 'Done',
@@ -292,6 +294,7 @@ export default {
   'err.match_finished': 'The match is already over',
   'err.not_in_hand': 'You do not have that card',
   'err.cannot_beat': 'That card does not beat it',
+  'err.cannot_transfer': 'Cannot transfer',
   'err.rank_not_on_table': 'You can only add a rank that is already on the table',
   'err.table_full': 'The table is full',
   'err.must_attack': 'You have to lead a card first',

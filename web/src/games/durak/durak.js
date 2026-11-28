@@ -12,7 +12,9 @@
 // Playing: a tap on a card plays it at once unless it could be played together with another card
 // (a pair on the lead, several matching ranks on a throw-in); then taps select cards and the
 // "Play" button sends them. Defending: a tap on a card beats the open card it fits; if it fits
-// several, the open cards light up and a second tap picks the one to beat.
+// several, the open cards light up and a second tap picks the one to beat. In the transfer variant
+// a card of the attack rank can also be passed on: if it cannot beat anything a tap transfers it,
+// otherwise the card is picked and a "Transfer" button appears next to the open cards.
 //
 // The host is rebuilt on every paint, so animations are driven by a diff: the cards seen in the
 // previous paint are remembered per host and only new ones get an animation class.
@@ -62,7 +64,8 @@ function syncPicks(state, moves) {
     if (state.selected.size > attack.max) state.selected.clear();
     if (attack.sameRank && new Set([...state.selected].map((c) => c % 9)).size > 1) state.selected.clear();
   }
-  if (state.pick !== null && !(moves?.defend ?? []).some((d) => d.cards.includes(state.pick))) state.pick = null;
+  const usable = (card) => (moves?.defend ?? []).some((d) => d.cards.includes(card)) || (moves?.transfer ?? []).includes(card);
+  if (state.pick !== null && !usable(state.pick)) state.pick = null;
 }
 
 // --- Cards ------------------------------------------------------------------
@@ -140,7 +143,7 @@ function lineText(view, ctx) {
     return { text: t('dk.result.beaten'), mine: false };
   }
   if (ctx.canAct && view.moves) {
-    if (view.moves.defend.length > 0) return { text: t(pickedCard(ctx) !== null ? 'dk.line.pick' : 'dk.line.defend'), mine: true };
+    if (view.moves.defend.length > 0 || (view.moves.transfer ?? []).length > 0) return { text: t(pickedCard(ctx) !== null ? 'dk.line.pick' : 'dk.line.defend'), mine: true };
     if (view.phase === 'lead') return { text: t('dk.line.lead'), mine: true };
     if (view.taking) return { text: t('dk.line.throw', { name: name(view.defender) }), mine: true };
     return { text: t('dk.line.add'), mine: true };
@@ -266,7 +269,15 @@ function actionsNode(view, ctx, state, moves) {
   const take = () => ctx.send({ type: 'take' });
   // The defender has one button; the others pass or play the selected cards.
   if (view.defender === view.you) {
-    add(t('dk.take'), moves !== null && moves.take, 'wide', take);
+    const transfer = moves !== null && state.pick !== null && (moves.transfer ?? []).includes(state.pick);
+    if (transfer) {
+      add(t('dk.transfer'), true, 'tint', () => {
+        const card = state.pick;
+        state.pick = null;
+        ctx.send({ type: 'transfer', card });
+      });
+    }
+    add(t('dk.take'), moves !== null && moves.take, transfer ? '' : 'wide', take);
     return actions;
   }
   const play = () => {
@@ -323,14 +334,18 @@ function handNode(view, ctx, anim, state, moves, repaint) {
       return repaint();
     }
     const fits = (moves?.defend ?? []).filter((d) => d.cards.includes(card));
-    if (fits.length === 1 && fits[0]) return ctx.send({ type: 'defend', card, target: fits[0].target });
+    const canTransfer = (moves?.transfer ?? []).includes(card);
+    if (fits.length === 0 && canTransfer) return ctx.send({ type: 'transfer', card });
+    if (fits.length === 1 && fits[0] && !canTransfer) return ctx.send({ type: 'defend', card, target: fits[0].target });
     state.pick = card;
     return repaint();
   };
 
   for (const [index, card] of hand.entries()) {
     const node = faceNode(card, view.trump, 'button');
-    const legal = attack ? attack.cards.includes(card) : (moves?.defend ?? []).some((d) => d.cards.includes(card));
+    const legal = attack
+      ? attack.cards.includes(card)
+      : (moves?.defend ?? []).some((d) => d.cards.includes(card)) || (moves?.transfer ?? []).includes(card);
     node.disabled = !moves || !legal;
     if (moves) node.classList.add(legal ? 'playable' : 'dim');
     if (state.selected.has(card) || state.pick === card) node.classList.add('sel');

@@ -8,7 +8,7 @@ import styleHtml from '../templates/style.html?raw';
 import { parts, refs } from '../lib/dom.js';
 import { avatar, makeRow } from '../lib/components.js';
 import { postJson } from '../lib/api.js';
-import { t } from '../lib/i18n.js';
+import { t, getLang } from '../lib/i18n.js';
 import { fullName } from '../lib/format.js';
 import * as haptic from '../lib/haptics.js';
 import { telegram } from '../lib/telegram.js';
@@ -48,14 +48,21 @@ function meRow(plate) {
   return li;
 }
 
+// Name in the current language, falling back to English, then to any entry.
+function itemName(item) {
+  const names = item.name ?? {};
+  return names[getLang()] ?? names.en ?? Object.values(names)[0] ?? item.id;
+}
+
 function plateCard(item, shown, paint) {
   const card = make('plate');
   const r = refs(card);
   r.pic.src = item.preview;
-  r.name.textContent = item.name;
+  const label = itemName(item);
+  r.name.textContent = label;
   card.classList.toggle('shown', shown);
   r.picBtn.setAttribute('aria-pressed', String(shown));
-  r.picBtn.setAttribute('aria-label', item.name);
+  r.picBtn.setAttribute('aria-label', label);
 
   const confirming = view.confirming === item.id;
   let kind = 'buy';

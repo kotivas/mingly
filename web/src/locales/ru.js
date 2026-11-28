@@ -172,6 +172,7 @@ export default {
   'ul.cancel': 'Отмена',
 
   'game.name.durak': 'Дурак',
+  'game.name.durak-transfer': 'Переводной дурак',
 
   // Status line
   'dk.line.lead': 'Ваш ход — одна карта или несколько одного достоинства',
@@ -191,6 +192,7 @@ export default {
 
   // Buttons
   'dk.take': 'Беру',
+  'dk.transfer': 'Перевести',
   'dk.play': 'Выложить',
   'dk.playCount': 'Выложить ({n})',
   'dk.pass': 'Бито',
@@ -293,6 +295,7 @@ export default {
   'err.match_finished': 'Матч уже окончен',
   'err.not_in_hand': 'У вас нет такой карты',
   'err.cannot_beat': 'Эта карта не бьёт',
+  'err.cannot_transfer': 'Нельзя перевести',
   'err.rank_not_on_table': 'Подкидывать можно только то достоинство, что уже на столе',
   'err.table_full': 'На столе уже максимум карт',
   'err.must_attack': 'Сначала нужно сходить',

@@ -25,6 +25,7 @@ export const GAMES = [
   { id: 'blackjack', title: 'Blackjack', min: 2, max: 5 },
   { id: 'ultimo', title: 'Ultimo', min: 2, max: 10 },
   { id: 'durak', title: 'Durak', min: 2, max: 6 },
+  { id: 'durak-transfer', title: 'Transfer Durak', min: 2, max: 6 },
 ];
 
 /** A little picture for a group, so that avatars with a photo can be seen as well. */

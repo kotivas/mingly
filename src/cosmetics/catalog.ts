@@ -8,7 +8,8 @@ export type Slot = 'nameplate';
 export interface Item {
   id: string;
   slot: Slot;
-  name: string;
+  /** Display name per language code; `ru` and `en` are required, the client falls back to `en`. */
+  name: Record<string, string>;
   /** The picture worn by the player, a path on the site. */
   file: string;
   /** A smaller picture for the shop. */
@@ -19,11 +20,17 @@ export interface Item {
 
 type Entry = Omit<Item, 'slot'>;
 
+function validNames(name: unknown): boolean {
+  if (typeof name !== 'object' || name === null) return false;
+  const map = name as Record<string, unknown>;
+  return ['ru', 'en'].every((k) => typeof map[k] === 'string' && map[k].length > 0);
+}
+
 function load(slot: Slot, entries: readonly Entry[]): Item[] {
   return entries.map((e) => {
     const ok =
       /^[a-z0-9_-]{1,40}$/.test(e.id) &&
-      e.name.length > 0 &&
+      validNames(e.name) &&
       e.file.startsWith('/cosmetics/') &&
       e.preview.startsWith('/cosmetics/') &&
       Number.isInteger(e.price) &&
