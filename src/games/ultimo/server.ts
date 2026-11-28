@@ -35,6 +35,7 @@
  *   53     wild +4
  */
 import type { ActionResult, GameContext, GameModule, PlayerId, Placement } from '../plugin.js';
+import { isIntIn } from '../util.js';
 
 export const TURN_TIMEOUT_MS = 30_000;
 export const MAX_IDLE_TURNS = 2;
@@ -152,7 +153,7 @@ export function isPlayable(color: number, top: Card, card: Card): boolean {
   return cardColor(card) === color || cardKind(card) === cardKind(top);
 }
 
-const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+const isInt = (v: unknown): v is number => isIntIn(v, -Infinity, Infinity);
 
 // ------------------------------------------------------------ state helpers
 

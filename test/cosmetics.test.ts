@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AuthError, AuthService } from '../src/auth/service.js';
-import { CATALOG } from '../src/cosmetics/catalog.js';
+import { CATALOG, type Item } from '../src/cosmetics/catalog.js';
 import { CosmeticsError, CosmeticsService, equippedNameplateFile } from '../src/cosmetics/service.js';
 import { FakeMembers } from './helpers/fakes.js';
 import { TEST_BOT_TOKEN, buildInitData } from './helpers/initData.js';
@@ -9,6 +9,14 @@ import { TEST_DATABASE_URL, createTestDb, type TestDb } from './helpers/db.js';
 const NOW = 1_700_000_000;
 const OWNER = 42;
 const PLATE = CATALOG[0]!;
+// The shipped catalogue has only a free item, so the paid flow is tried on a test item added to it.
+const PAID: Item = { id: 'test-paid', slot: 'nameplate', name: { ru: 'Платный', en: 'Paid' }, file: '/cosmetics/x.webp', preview: '/cosmetics/x-p.webp', price: 50 };
+const pay = (from: number, over: Partial<{ invoice_payload: string; currency: string; total_amount: number }> = {}) => ({
+  invoice_payload: `cos1:${from}:${PAID.id}`,
+  currency: 'XTR',
+  total_amount: PAID.price,
+  ...over,
+});
 
 async function codeOf(p: Promise<unknown>): Promise<string> {
   try {
@@ -26,13 +34,15 @@ describe.skipIf(!TEST_DATABASE_URL)('cosmetics (postgres)', () => {
 
   beforeAll(async () => {
     db = await createTestDb();
+    (CATALOG as Item[]).push(PAID);
   });
   afterAll(async () => {
+    (CATALOG as Item[]).pop();
     await db.drop();
   });
   beforeEach(async () => {
-    await db.pool.query('TRUNCATE user_cosmetics, user_equipment');
-    shop = new CosmeticsService({ pool: db.pool });
+    await db.pool.query('TRUNCATE user_cosmetics, user_equipment, cosmetic_payments');
+    shop = new CosmeticsService({ pool: db.pool, createInvoice: async (r) => `https://t.me/$invoice/${r.payload}` });
     auth = new AuthService({
       pool: db.pool,
       members: new FakeMembers(),
@@ -68,5 +78,37 @@ describe.skipIf(!TEST_DATABASE_URL)('cosmetics (postgres)', () => {
     expect(await equippedNameplateFile(db.pool, OWNER)).toBe(PLATE.file);
     await shop.equip(OWNER, 'nameplate', null);
     expect(await equippedNameplateFile(db.pool, OWNER)).toBeNull();
+  });
+
+  it('a paid item is not granted by asking for it: the answer is an invoice', async () => {
+    const res = await shop.buy(OWNER, PAID.id, 'ru');
+    expect(res.invoice).toContain(`cos1:${OWNER}:${PAID.id}`);
+    expect(res.items.find((i) => i.id === PAID.id)?.owned).toBe(false);
+    expect((await shop.buy(OWNER, PLATE.id)).invoice).toBeNull();
+    const noPayments = new CosmeticsService({ pool: db.pool });
+    expect(await codeOf(noPayments.buy(OWNER, PAID.id))).toBe('payments_unavailable');
+  });
+
+  it('pre-checkout refuses a wrong price, payer, currency or item and an item already owned', async () => {
+    expect(await shop.checkout(OWNER, pay(OWNER))).toBeNull();
+    expect(await shop.checkout(OWNER, pay(OWNER, { total_amount: 1 }))).not.toBeNull();
+    expect(await shop.checkout(OWNER, pay(OWNER, { currency: 'USD' }))).not.toBeNull();
+    expect(await shop.checkout(7, pay(OWNER))).not.toBeNull(); // somebody else pays for the owner's order
+    expect(await shop.checkout(OWNER, pay(OWNER, { invoice_payload: 'junk' }))).not.toBeNull();
+    expect(await shop.checkout(OWNER, pay(OWNER, { invoice_payload: `cos1:${OWNER}:${PLATE.id}` }))).not.toBeNull(); // free item
+    await shop.completePayment(OWNER, { ...pay(OWNER), telegram_payment_charge_id: 'c0' });
+    expect(await shop.checkout(OWNER, pay(OWNER))).not.toBeNull();
+  });
+
+  it('a successful payment grants the item once, however often Telegram repeats it', async () => {
+    const payment = { ...pay(OWNER), telegram_payment_charge_id: 'charge-1' };
+    await shop.completePayment(OWNER, payment);
+    await shop.completePayment(OWNER, payment);
+    expect((await shop.view(OWNER)).items.find((i) => i.id === PAID.id)?.owned).toBe(true);
+    const paid = await db.pool.query('SELECT charge_id, stars FROM cosmetic_payments');
+    expect(paid.rows).toEqual([{ charge_id: 'charge-1', stars: PAID.price }]);
+    const owned = await db.pool.query('SELECT price FROM user_cosmetics WHERE item_id = $1', [PAID.id]);
+    expect(owned.rows).toEqual([{ price: PAID.price }]);
+    await expect(shop.completePayment(OWNER, { ...pay(OWNER, { total_amount: 1 }), telegram_payment_charge_id: 'bad' })).rejects.toThrow();
   });
 });

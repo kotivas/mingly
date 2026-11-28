@@ -16,6 +16,7 @@ import { GAMES } from '../games/index.js';
 import { render } from '../room.js';
 import { loadLeaderboard, refreshProfile } from './lobby.js';
 import { finishReveal } from './vote.js';
+import { onLanguage } from '../lib/relang.js';
 
 const makeEnd = page(endHtml);
 
@@ -276,3 +277,7 @@ function showEnd() {
   state.endNode = r.overlay;
   document.body.append(overlay);
 }
+
+onLanguage(() => {
+  if (g.lobby && state.match) renderGame();
+});

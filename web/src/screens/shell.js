@@ -10,6 +10,7 @@ import { state, ui, g, scrolls } from '../state.js';
 import { loadHub } from './profile.js';
 import { onReadyClick } from './lobby.js';
 import { renderStyle } from './style.js';
+import { onLanguage } from '../lib/relang.js';
 
 const makeShell = page(shellHtml);
 
@@ -102,3 +103,5 @@ export function updateBar() {
   const inLobby = state.tab === 'group' && g.lobby && !g.lobby.hidden;
   ui.bar.hidden = !inLobby;
 }
+
+onLanguage(renderTabbar);

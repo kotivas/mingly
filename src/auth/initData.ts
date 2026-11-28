@@ -91,19 +91,20 @@ function optionalString(value: unknown): string | null {
 
 function parseUser(json: string | undefined): TelegramUser {
   if (!json) throw new InitDataError('bad_user');
-  let u: any;
+  let u: Record<string, unknown> | null;
   try {
-    u = JSON.parse(json);
+    u = JSON.parse(json) as Record<string, unknown> | null;
   } catch {
     throw new InitDataError('bad_user');
   }
   if (typeof u !== 'object' || u === null) throw new InitDataError('bad_user');
-  if (!Number.isSafeInteger(u.id) || u.id <= 0) throw new InitDataError('bad_user');
+  const id = u.id;
+  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) throw new InitDataError('bad_user');
   if (typeof u.first_name !== 'string' || u.first_name.length === 0) {
     throw new InitDataError('bad_user');
   }
   return {
-    id: u.id,
+    id,
     firstName: u.first_name,
     lastName: optionalString(u.last_name),
     username: optionalString(u.username),

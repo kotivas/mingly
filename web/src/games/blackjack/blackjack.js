@@ -14,10 +14,11 @@
 import html from './blackjack.html?raw';
 import { parts, refs, reduceMotion, SPRING, EASE_OUT } from '../../lib/dom.js';
 import { t } from '../../lib/i18n.js';
+import { SUITS, isRedSuit } from '../../lib/cards.js';
+import { turnRing } from '../../lib/turnRing.js';
 
 const make = parts(html);
 
-const SUITS = ['♠', '♥', '♦', '♣'];
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 
 const STATUS_KEY = {
@@ -48,22 +49,9 @@ function signed(n) {
 
 // --- Turn clock ---------------------------------------------------------------
 
-// The ring around the avatar (or my tile) of the player on turn. `ctx.timer.remaining()` is read
-// now, so the ring starts at the right point however long a repaint was held back; the CSS
-// animation then runs on its own until the next paint.
-function turnRing(ctx, seat, view) {
-  if (view.phase !== 'playing' || view.turn !== seat.id) return null;
-  const ring = make('ring');
-  const total = ctx.timer?.totalMs ?? null;
-  const left = ctx.timer?.remaining() ?? null;
-  if (!total || left === null) {
-    ring.classList.add('static');
-    return ring;
-  }
-  ring.style.setProperty('--ring-ms', `${total}ms`);
-  // A negative delay starts the animation part-way through.
-  ring.style.setProperty('--ring-delay', `${Math.min(0, left - total)}ms`);
-  return ring;
+// The ring around the avatar (or my tile) of the player on turn.
+function seatRing(ctx, seat, view) {
+  return view.phase !== 'playing' || view.turn !== seat.id ? null : turnRing(ctx.timer);
 }
 
 // --- Animation diff ---------------------------------------------------------
@@ -96,7 +84,7 @@ function cardNode(card, fx) {
     const r = refs(node);
     r.rank.textContent = rank;
     r.suit.textContent = SUITS[suit];
-    if (suit === 1 || suit === 2) node.classList.add('red');
+    if (isRedSuit(suit)) node.classList.add('red');
     node.setAttribute('aria-label', `${rank} ${SUITS[suit]}`);
   }
   if (fx) {
@@ -207,7 +195,7 @@ function playerBlock(seat, view, ctx, anim, jobs) {
   r.bet.textContent = settle ? String(settle.stake) : betText(seat, view);
   if (settle) jobs.push({ chips: r.chips, bet: r.bet, ...settle });
   r.avatar.replaceWith(ctx.avatar(seat.id));
-  const ring = turnRing(ctx, seat, view);
+  const ring = seatRing(ctx, seat, view);
   if (ring) r.face.append(ring);
   r.name.textContent = ctx.name(seat.id);
   fillStatus(r.status, seat, view, false);
@@ -297,7 +285,7 @@ function meBlock(seat, view, ctx, anim) {
   r.chips.textContent = String(seat.chips);
   r.bet.textContent = betText(seat, view);
   r.tile.setAttribute('aria-label', `${ctx.name(seat.id)} (${t('group.you')})`);
-  const ring = turnRing(ctx, seat, view);
+  const ring = seatRing(ctx, seat, view);
   if (ring) r.tile.append(ring);
   r.hand.replaceWith(handNode(seat.hand, seat.id, anim));
   return block;

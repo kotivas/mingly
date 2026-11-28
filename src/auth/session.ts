@@ -40,20 +40,17 @@ export function verifySession(token: string, secret: string, nowSec?: number): S
     throw new SessionError('bad_signature');
   }
 
-  let claims: any;
+  let claims: Partial<Record<keyof SessionClaims, unknown>> | null;
   try {
-    claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as typeof claims;
   } catch {
     throw new SessionError('malformed');
   }
-  const ok =
-    claims &&
-    Number.isSafeInteger(claims.uid) &&
-    Number.isSafeInteger(claims.gid) &&
-    Number.isSafeInteger(claims.iat) &&
-    Number.isSafeInteger(claims.exp);
-  if (!ok) throw new SessionError('malformed');
+  const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v);
+  if (!claims || !isInt(claims.uid) || !isInt(claims.gid) || !isInt(claims.iat) || !isInt(claims.exp)) {
+    throw new SessionError('malformed');
+  }
 
   if ((nowSec ?? Math.floor(Date.now() / 1000)) >= claims.exp) throw new SessionError('expired');
-  return claims as SessionClaims;
+  return { ...(claims as unknown as SessionClaims) };
 }

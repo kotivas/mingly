@@ -12,6 +12,7 @@ import { TEST_DATABASE_URL, createTestDb, type TestDb } from './helpers/db.js';
 import { FakeMembers } from './helpers/fakes.js';
 import { TEST_BOT_TOKEN, buildInitData } from './helpers/initData.js';
 import { TestClient } from './helpers/wsClient.js';
+import { soloGame } from './helpers/games.js';
 
 const CHAT_ID = -1009999000111;
 
@@ -50,12 +51,11 @@ describe.skipIf(!TEST_DATABASE_URL)('playing a match over WebSocket (postgres)',
 
     const games = createDefaultRegistry();
     const m = games.require('tictactoe').manifest;
-    const hub = new LobbyHub({ limits: { min: m.minPlayers, max: m.maxPlayers } });
+    const hub = new LobbyHub({ games: [soloGame('tictactoe', m.minPlayers, m.maxPlayers)] });
     const runner = new MatchRunner({
       pool: db.pool,
       hub,
       games,
-      gameId: 'tictactoe',
       onMatchFinished: (match) => {
         finished.push(match);
       },

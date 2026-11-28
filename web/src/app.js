@@ -5,18 +5,20 @@ import profileSkeletonHtml from './templates/profile-skeleton.html?raw';
 import { page, translate } from './lib/dom.js';
 import { stateBox } from './lib/components.js';
 import { t, initLang } from './lib/i18n.js';
+import { repaintLanguage } from './lib/relang.js';
 import { applyTheme, storedThemeMode, followDevice } from './lib/theme.js';
 import { initPreferences } from './lib/preferences.js';
 import { telegram } from './lib/telegram.js';
 import { state, ui, g } from './state.js';
 import { connect } from './socket.js';
 import { openGroup } from './room.js';
-import { buildShell, renderTabbar } from './screens/shell.js';
-import { loadHub, renderHub } from './screens/profile.js';
-import { initSettings, updateThemeSub } from './screens/settings.js';
-import { renderHeader, renderMe, renderLobby, renderLeaderboard } from './screens/lobby.js';
-import { renderVoting } from './screens/vote.js';
-import { renderGame } from './screens/match.js';
+import { buildShell } from './screens/shell.js';
+import { loadHub } from './screens/profile.js';
+import { initSettings } from './screens/settings.js';
+import './screens/vote.js';
+import './screens/match.js';
+import './screens/lobby.js';
+import './screens/style.js';
 
 const root = document.getElementById('app');
 const makeProfileSkeleton = page(profileSkeletonHtml);
@@ -28,18 +30,7 @@ function showFatal(message, title, canRetry = false) {
 /** Redraw everything that carries text after a language change. */
 function renderLanguage() {
   translate(root);
-  updateThemeSub();
-  renderTabbar();
-  renderHub();
-  ui.button.textContent = state.lobby?.players.find((p) => p.userId === state.me)?.ready ? t('lobby.notReady') : t('lobby.ready');
-  if (g.lobby) {
-    renderHeader();
-    renderMe();
-    renderLobby();
-    if (state.leaders) renderLeaderboard(state.leaders);
-    if (state.match) renderGame();
-    if (state.lobby?.phase === 'voting') renderVoting();
-  }
+  repaintLanguage();
 }
 
 // Full height, and edge-to-edge on clients that support it (Bot API 8.0). Called on every start path,

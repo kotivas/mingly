@@ -23,7 +23,7 @@ export function grammyMemberLookup(api: Api): ChatMemberLookup {
       const status = m.status as MemberStatus;
       const isAdmin = status === 'creator' || status === 'administrator';
       const isMember =
-        isAdmin || status === 'member' || (status === 'restricted' && (m as any).is_member === true);
+        isAdmin || status === 'member' || (status === 'restricted' && (m as { is_member?: boolean }).is_member === true);
       const raw = (m as { custom_title?: string; tag?: string }).custom_title ?? (m as { tag?: string }).tag;
       const tag = typeof raw === 'string' && raw.trim() !== '' ? raw.trim().slice(0, 32) : null;
       return { status, isMember, isAdmin, tag };

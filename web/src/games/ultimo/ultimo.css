@@ -5,18 +5,6 @@
    the card colours, which are part of the object itself. Works in light and dark theme.
    ========================================================================== */
 
-@property --ul-ring {
-  syntax: '<percentage>';
-  inherits: false;
-  initial-value: 100%;
-}
-
-@property --ul-ring-color {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: #d8315b;
-}
-
 /* In a match the Ready button is gone: only the tab bar is left to reserve room for. */
 .screen:has(.ul-table) {
   padding-bottom: calc(80px + var(--safe-bottom));
@@ -115,27 +103,6 @@
   flex: none;
 }
 
-.ul-ring {
-  position: absolute;
-  inset: -5px;
-  padding: 3px;
-  border-radius: 50%;
-  background: conic-gradient(var(--ul-ring-color) var(--ul-ring), var(--fill) 0);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  pointer-events: none;
-  animation:
-    ul-ring var(--ul-ring-ms) linear var(--ul-ring-delay) forwards,
-    ul-ring-color var(--ul-ring-ms) linear var(--ul-ring-delay) forwards;
-}
-
-/* No clock for this turn: a plain full ring. */
-.ul-ring.static {
-  --ul-ring-color: var(--accent);
-  animation: none;
-}
-
 .ul-name {
   max-width: 100%;
   overflow: hidden;
@@ -202,7 +169,7 @@ button.ul-sw {
   border-radius: calc(var(--cw) * 0.17);
   background: var(--cc);
   color: var(--cf);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), inset 0 0 0 calc(var(--cw) * 0.04) #fafafa;
+  box-shadow: var(--card-shadow), inset 0 0 0 calc(var(--cw) * 0.04) var(--card-face);
   opacity: 1;
   overflow: hidden;
   user-select: none;
@@ -293,7 +260,7 @@ button.ul-sw {
   place-items: center;
   border-radius: inherit;
   background: linear-gradient(135deg, #2b3050, #151826);
-  box-shadow: inset 0 0 0 calc(var(--ul-cw) * 0.04) #fafafa;
+  box-shadow: inset 0 0 0 calc(var(--ul-cw) * 0.04) var(--card-face);
 }
 
 .ul-back::after {
@@ -563,16 +530,6 @@ button.ul-sw {
 /* Animation -------------------------------------------------------------------
    Classes are set by ultimo.js only on what is new or changed, so re-painting the table does
    not replay anything. */
-
-@keyframes ul-ring {
-  from { --ul-ring: 100%; }
-  to   { --ul-ring: 0%; }
-}
-
-@keyframes ul-ring-color {
-  0%, 65% { --ul-ring-color: var(--accent); }
-  100%    { --ul-ring-color: var(--danger); }
-}
 
 @keyframes ul-hint {
   0%, 100% { translate: 0 0; }

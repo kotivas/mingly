@@ -4,6 +4,7 @@ import type { AuthService } from '../src/auth/service.js';
 import { LobbyHub } from '../src/lobby/hub.js';
 import { buildServer } from '../src/server/app.js';
 import { RateLimiter } from '../src/server/rateLimit.js';
+import { soloGame } from './helpers/games.js';
 
 describe('RateLimiter', () => {
   const rule = { max: 2, windowMs: 1000 };
@@ -46,7 +47,7 @@ describe('HTTP rate limits', () => {
   async function server(trustProxy: boolean | string) {
     return buildServer({
       auth: {} as AuthService,
-      hub: new LobbyHub({ limits: { min: 2, max: 2 } }),
+      hub: new LobbyHub({ games: [soloGame()] }),
       publicDir: fileURLToPath(new URL('./fixtures/public/', import.meta.url)),
       trustProxy,
       rateLimits: { auth: { max: 2, windowMs: 60_000 } },

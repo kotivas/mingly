@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LobbyHub } from '../src/lobby/hub.js';
 import { Room, type GameOption, type LobbyUser } from '../src/lobby/room.js';
 import { FakeConn } from './helpers/runtime.js';
+import { soloGame } from './helpers/games.js';
 
 const user = (userId: number): LobbyUser => ({
   userId,
@@ -70,10 +71,10 @@ describe('LobbyHub: the chosen game', () => {
     expect(started).toEqual([{ gameId: 'table', voted: false }]);
   });
 
-  it('says it was not a vote in a room with one fixed game', () => {
+  it('says it was not a vote when a lone game starts without one', () => {
     const started: Started = [];
     const hub = new LobbyHub({
-      limits: { min: 2, max: 2 },
+      games: [soloGame()],
       onMatchStart: (_g, _p, gameId, voted) => started.push({ gameId, voted }),
     });
     for (const id of [1, 2]) {
@@ -81,7 +82,7 @@ describe('LobbyHub: the chosen game', () => {
       hub.connect(1, user(id), c);
       hub.setReady(c, true);
     }
-    expect(started).toEqual([{ gameId: null, voted: false }]);
+    expect(started).toEqual([{ gameId: 'solo', voted: false }]);
   });
 
   it('puts the chosen game and the votes into the lobby state', () => {
@@ -121,9 +122,9 @@ describe('LobbyHub: the chosen game', () => {
 });
 
 describe('Room: the match in the snapshot', () => {
-  it('has no game in a room without voting', () => {
-    const room = new Room({ min: 2, max: 2 });
-    room.startMatch([1, 2]);
+  it('has no game for a match restored after a restart', () => {
+    const room = new Room([soloGame()]);
+    room.restoreMatch([user(1), user(2)], 0);
     expect(room.snapshot().match).toEqual({ players: [1, 2], gameId: null, votes: [] });
   });
 

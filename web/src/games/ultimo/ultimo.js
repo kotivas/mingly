@@ -11,6 +11,7 @@
 import html from './ultimo.html?raw';
 import { parts, refs, reduceMotion } from '../../lib/dom.js';
 import { t } from '../../lib/i18n.js';
+import { turnRing } from '../../lib/turnRing.js';
 
 const make = parts(html);
 
@@ -70,23 +71,6 @@ function face(card, tag) {
   else r.shape.remove();
   node.setAttribute('aria-label', cardLabel(card));
   return node;
-}
-
-// The ring of the player on turn: it drains over the turn and turns red near the end.
-// `remaining()` is read now, so the ring starts at the right point; the CSS animation then
-// runs on its own until the next paint.
-function turnRing(timer) {
-  const ring = make('ring');
-  const total = timer?.totalMs ?? null;
-  const left = timer?.remaining() ?? null;
-  if (!total || left === null) {
-    ring.classList.add('static');
-    return ring;
-  }
-  ring.style.setProperty('--ul-ring-ms', total + 'ms');
-  // A negative delay starts the animation part-way through.
-  ring.style.setProperty('--ul-ring-delay', Math.min(0, left - total) + 'ms');
-  return ring;
 }
 
 function avatarWithRing(ctx, id, turn) {

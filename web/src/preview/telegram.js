@@ -1,5 +1,6 @@
 // A stand-in for window.Telegram.WebApp, so that the app starts in an ordinary browser.
 import { ME } from './data.js';
+import { payInvoice } from './api.js';
 
 export function installTelegram() {
   const language = navigator.language?.toLowerCase().startsWith('ru') ? 'ru' : 'en';
@@ -22,6 +23,10 @@ export function installTelegram() {
       onEvent: noop,
       offEvent: noop,
       requestWriteAccess: () => console.debug('[preview] requestWriteAccess'),
+      openInvoice: (url, callback) => {
+        payInvoice(url);
+        setTimeout(() => callback('paid'), 300);
+      },
       setHeaderColor: noop,
       setBackgroundColor: noop,
       setBottomBarColor: noop,

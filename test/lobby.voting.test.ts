@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LobbyHub } from '../src/lobby/hub.js';
 import { Room, type GameOption, type LobbyUser } from '../src/lobby/room.js';
 import { FakeConn } from './helpers/runtime.js';
+import { soloGame } from './helpers/games.js';
 
 const user = (userId: number): LobbyUser => ({
   userId,
@@ -184,20 +185,20 @@ describe('Room: after the vote', () => {
     const room = roomWith([1, 2]);
     room.advance(0);
     room.setVote(1, 'duel');
-    room.startMatch([1, 2]);
+    room.startMatch([1, 2], 'duel');
     expect(room.snapshot()).toMatchObject({ phase: 'playing', voting: null });
     room.endMatch();
     expect(room.snapshot().players.map((p) => [p.vote, p.ready])).toEqual([[null, false], [null, false]]);
   });
 
-  it('refuses votes in a room with one fixed game, which starts without voting', () => {
-    const room = new Room({ min: 2, max: 2 });
+  it('refuses votes in a room with one game, which starts without voting', () => {
+    const room = new Room([soloGame()]);
     room.connectionOpened(user(1));
     room.connectionOpened(user(2));
     expect(room.setVote(1, 'duel')).toBe('not_voting');
     room.setReady(1, true);
     room.setReady(2, true);
-    expect(room.advance(0)).toEqual({ gameId: null, players: [1, 2] });
+    expect(room.advance(0)).toEqual({ gameId: 'solo', players: [1, 2] });
   });
 
   it('needs at least one game', () => {
@@ -252,18 +253,18 @@ describe('LobbyHub voting', () => {
     expect(started).toEqual([[[1, 2], 'duel']]);
   });
 
-  it('refuses a vote from an unknown connection and reports no game for fixed rooms', () => {
+  it('refuses a vote from an unknown connection', () => {
     const hub = new LobbyHub({ games: [DUEL] });
     expect(hub.setVote(new FakeConn(), 'duel')).toBe('unknown_user');
 
-    const started: Array<string | null> = [];
-    const fixed = new LobbyHub({ limits: { min: 2, max: 2 }, onMatchStart: (_g, _p, gameId) => started.push(gameId) });
+    const started: string[] = [];
+    const fixed = new LobbyHub({ games: [soloGame()], onMatchStart: (_g, _p, gameId) => started.push(gameId) });
     const a = new FakeConn();
     const b = new FakeConn();
     fixed.connect(1, user(1), a);
     fixed.connect(1, user(2), b);
     fixed.setReady(a, true);
     fixed.setReady(b, true);
-    expect(started).toEqual([null]);
+    expect(started).toEqual(['solo']);
   });
 });

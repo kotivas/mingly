@@ -8,6 +8,7 @@ import type { MatchPort } from '../match/runner.js';
 import { CosmeticsError, type CosmeticsService } from '../cosmetics/service.js';
 import { InviteError, type InviteService } from '../invites/service.js';
 import { RateLimiter, type RateLimitRule } from './rateLimit.js';
+import { registerCosmeticsRoutes } from './cosmeticsRoutes.js';
 import { registerLobbySocket, type LobbySocketOptions } from './ws.js';
 
 /**
@@ -62,6 +63,9 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     // Strict validation: no type coercion and no silently dropped extra fields.
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
   });
+
+  /** The session of the request's bearer token. */
+  const claimsOf = (req: FastifyRequest) => deps.auth.verifyToken(bearerToken(req.headers.authorization));
 
   const limiter = new RateLimiter();
   const sweeper = setInterval(() => limiter.sweep(), 60_000);
@@ -143,71 +147,22 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     async (req) => deps.auth.hub(req.body.initData),
   );
 
-  if (deps.cosmetics) {
-    const shop = deps.cosmetics;
-    const initDataSchema = { type: 'string', minLength: 1, maxLength: 8192 } as const;
-
-    app.post<{ Body: { initData: string } }>(
-      '/api/cosmetics',
-      {
-        onRequest: limit('cosmetics'),
-        schema: { body: { type: 'object', required: ['initData'], additionalProperties: false, properties: { initData: initDataSchema } } },
-      },
-      async (req) => shop.view(deps.auth.requireOwner(req.body.initData)),
-    );
-
-    app.post<{ Body: { initData: string; id: string } }>(
-      '/api/cosmetics/buy',
-      {
-        onRequest: limit('cosmetics'),
-        schema: {
-          body: {
-            type: 'object',
-            required: ['initData', 'id'],
-            additionalProperties: false,
-            properties: { initData: initDataSchema, id: { type: 'string', minLength: 1, maxLength: 64 } },
-          },
-        },
-      },
-      async (req) => shop.buy(deps.auth.requireOwner(req.body.initData), req.body.id),
-    );
-
-    // `id` is the item to wear; null takes the slot's item off.
-    app.post<{ Body: { initData: string; slot: 'nameplate'; id: string | null } }>(
-      '/api/cosmetics/equip',
-      {
-        onRequest: limit('cosmetics'),
-        schema: {
-          body: {
-            type: 'object',
-            required: ['initData', 'slot', 'id'],
-            additionalProperties: false,
-            properties: {
-              initData: initDataSchema,
-              slot: { type: 'string', enum: ['nameplate'] },
-              id: { type: ['string', 'null'], minLength: 1, maxLength: 64 },
-            },
-          },
-        },
-      },
-      async (req) => shop.equip(deps.auth.requireOwner(req.body.initData), req.body.slot, req.body.id),
-    );
-  }
+  if (deps.cosmetics) registerCosmeticsRoutes(app, { shop: deps.cosmetics, auth: deps.auth, limit: limit('cosmetics') });
 
   app.get('/api/me', { onRequest: limit('me') }, async (req) => {
-    const claims = deps.auth.verifyToken(bearerToken(req.headers.authorization));
+    const claims = claimsOf(req);
     return deps.auth.profile(claims);
   });
 
   app.get('/api/leaderboard', { onRequest: limit('me') }, async (req) => {
-    const claims = deps.auth.verifyToken(bearerToken(req.headers.authorization));
+    const claims = claimsOf(req);
     return { players: await deps.auth.leaderboard(claims) };
   });
 
   if (deps.invites) {
     const invites = deps.invites;
     app.get('/api/invite/candidates', { onRequest: limit('me') }, async (req) => {
-      const claims = deps.auth.verifyToken(bearerToken(req.headers.authorization));
+      const claims = claimsOf(req);
       return invites.candidates(claims);
     });
 
@@ -225,7 +180,7 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
         },
       },
       async (req) => {
-        const claims = deps.auth.verifyToken(bearerToken(req.headers.authorization));
+        const claims = claimsOf(req);
         return invites.invite(claims, req.body.userId);
       },
     );

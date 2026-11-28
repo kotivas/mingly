@@ -6,8 +6,8 @@ export default {
   'tab.style': 'Стиль',
   'style.plates': 'Карточки игрока',
   'style.wear': 'Надеть',
+  'style.free': 'Бесплатно',
   'style.takeOff': 'Снять',
-  'style.confirm': 'Подтвердить',
   'style.error': 'Не удалось загрузить',
 
   'profile.average': 'Средний рейтинг',
@@ -15,12 +15,6 @@ export default {
   'profile.groups': 'Группы',
   'profile.groupCountLabel': { one: 'группа', few: 'группы', many: 'групп', other: 'группы' },
   'profile.empty': 'Здесь появятся группы, в которых вы открыли Mingly.',
-  'profile.onboard.title': 'Играйте с друзьями в Mingly',
-  'profile.onboard.text': 'Мини-игры прямо в группах.',
-  'profile.onboard.step1': 'Добавьте бота в свою группу',
-  'profile.onboard.step2': 'Откройте Mingly из группы',
-  'profile.onboard.step3': 'Играйте и поднимайтесь в рейтинге',
-  'profile.onboard.add': 'Добавить в группу',
 
   'settings.theme': 'Тема',
   'settings.language': 'Язык',
@@ -85,9 +79,6 @@ export default {
   'lobby.ready': 'Готов',
   'lobby.notReady': 'Не готов',
 
-  'game.yourTurn': 'Ваш ход',
-  'game.turnOf': 'Ходит {names}',
-  'game.watching': 'Вы наблюдаете. Ходит {names}',
   'game.timeLeft': 'Осталось {sec} с',
   'game.spectating': 'Вы наблюдаете за игрой',
   'game.watchers': 'Наблюдателей: {n}',
@@ -96,6 +87,7 @@ export default {
   'game.back': 'В лобби',
   'game.name.tictactoe': 'Крестики-нолики',
   'game.name.blackjack': 'Блэкджек',
+  'game.name.ultimo': 'Ultimo',
   'game.players': { one: '{n} игрок', few: '{n} игрока', many: '{n} игроков', other: '{n} игрока' },
   'game.playersRange': '{min}–{max} игроков',
   'game.unsupported': 'Эта игра пока не поддерживается в приложении.',
@@ -210,7 +202,7 @@ export default {
   'dk.deck': { one: 'В колоде {n} карта', few: 'В колоде {n} карты', many: 'В колоде {n} карт', other: 'В колоде {n} карты' },
   'dk.cards': { one: '{n} карта', few: '{n} карты', many: '{n} карт', other: '{n} карты' },
 
-    'game.name.mafia': 'Мафия',
+  'game.name.mafia': 'Мафия',
 
   // Phases
   'mf.intro': 'Игра начинается',
@@ -230,15 +222,14 @@ export default {
   'mf.win.draw': 'Ничья',
 
   // Roles
-  'mf.you': 'Ваша роль: {role}',
   'mf.role.mafia': 'Мафия',
   'mf.role.sheriff': 'Комиссар',
   'mf.role.doctor': 'Доктор',
   'mf.role.civilian': 'Мирный',
-  'mf.hint.mafia': 'Каждую ночь выбирайте, кого устранить. Днём старайтесь не раскрыть свою роль.',
-  'mf.hint.sheriff': 'Каждую ночь проверяйте одного игрока, чтобы узнать, состоит ли он в мафии.',
-  'mf.hint.doctor': 'Каждую ночь выбирайте, кого спасти. Нельзя лечить одного игрока две ночи подряд.',
-  'mf.hint.civilian': 'Днём обсуждайте подозрения и голосуйте за того, кого считаете мафией.',
+  'mf.hint.mafia': 'Ночью выбирайте жертву. Днём не выдавайте себя.',
+  'mf.hint.sheriff': 'Ночью проверяйте игроков: вам скажут, мафия ли это.',
+  'mf.hint.doctor': 'Ночью спасайте игрока. Одного и того же два раза подряд нельзя.',
+  'mf.hint.civilian': 'Ночью вы спите. Днём ищите мафию и голосуйте.',
   'mf.partners': 'Ваши напарники: {names}',
   'mf.alone': 'Вы единственный мафиози',
   'mf.compChip': '{role}: {n}',
@@ -276,23 +267,13 @@ export default {
   'mf.checks': 'Ваши проверки',
   'mf.check.mafia': 'Ночь {day}: {name} — мафия',
   'mf.check.clean': 'Ночь {day}: {name} — не мафия',
-  'mf.log.night': 'Ночь {day}: убит {name}',
-  'mf.log.nightNone': 'Ночь {day}: никто не погиб',
-  'mf.log.exec': 'День {day}: казнён {name}',
-  'mf.log.execNone': 'День {day}: никого не казнили',
-  'mf.log.left': '{name} вышел из игры',
 
   // Server error codes (err.<code>)
-  'err.not_your_turn': 'Сейчас вы не можете ходить',
-  'err.match_finished': 'Матч уже окончен',
-  'err.wrong_phase': 'Сейчас так ходить нельзя',
   'err.not_your_step': 'Сейчас не ваш ночной ход',
   'err.bad_pick': 'Этого игрока выбрать нельзя',
   'err.repeat_heal': 'Одного и того же нельзя лечить две ночи подряд',
 
   // Server error codes (err.<code>)
-  'err.not_your_turn': 'Сейчас не ваш ход',
-  'err.match_finished': 'Матч уже окончен',
   'err.not_in_hand': 'У вас нет такой карты',
   'err.cannot_beat': 'Эта карта не бьёт',
   'err.cannot_transfer': 'Нельзя перевести',

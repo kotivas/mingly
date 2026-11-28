@@ -15,6 +15,7 @@ import { TEST_DATABASE_URL, createTestDb, type TestDb } from './helpers/db.js';
 import { FakeMembers } from './helpers/fakes.js';
 import { TEST_BOT_TOKEN, buildInitData } from './helpers/initData.js';
 import { TestClient } from './helpers/wsClient.js';
+import { soloGame } from './helpers/games.js';
 
 const CHAT = -1009999000222;
 type Rate = (db: Db, m: FinishedMatch) => Promise<RatingChange[]>;
@@ -38,9 +39,9 @@ describe.skipIf(!TEST_DATABASE_URL)('rating after matches (postgres)', () => {
 
   async function boot(rate: Rate | undefined) {
     const games = createDefaultRegistry();
-    const hub = new LobbyHub({ limits: { min: 2, max: 2 } });
+    const hub = new LobbyHub({ games: [soloGame('tictactoe')] });
     const quiet = { error: () => undefined, warn: () => undefined };
-    const runner = new MatchRunner({ pool: db.pool, hub, games, gameId: 'tictactoe', rate, log: quiet });
+    const runner = new MatchRunner({ pool: db.pool, hub, games, rate, log: quiet });
     app = await buildServer({
       auth,
       hub,

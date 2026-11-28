@@ -9,6 +9,7 @@ import { displayName, fullName, groupPhotoUrl, placeText, recordText } from '../
 import * as haptic from '../lib/haptics.js';
 import { state, ui, g } from '../state.js';
 import { openInvite } from './invite.js';
+import { onLanguage } from '../lib/relang.js';
 
 export function renderHeader() {
   const { group: info } = state.profile;
@@ -181,3 +182,13 @@ export function onReadyClick() {
   else haptic.press();
   state.socket.send(JSON.stringify({ type: 'ready', ready: !mine.ready }));
 }
+
+onLanguage(() => {
+  const me = state.lobby?.players.find((p) => p.userId === state.me);
+  ui.button.textContent = me?.ready ? t('lobby.notReady') : t('lobby.ready');
+  if (!g.lobby) return;
+  renderHeader();
+  renderMe();
+  renderLobby();
+  if (state.leaders) renderLeaderboard(state.leaders);
+});

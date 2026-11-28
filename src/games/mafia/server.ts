@@ -28,6 +28,7 @@
 // could notice that somebody acted during a night step.
 
 import type { GameContext, GameModule, PlayerId } from '../plugin.js';
+import { at as seatAt, isIntIn } from '../util.js';
 
 export const INTRO_MS = 10_000;
 export const MAFIA_STEP_MS = 20_000;
@@ -145,11 +146,7 @@ export function composition(n: number): Record<Role, number> {
 
 // --- Helpers ----------------------------------------------------------------------------------
 
-function at<T>(items: readonly T[], i: number): T {
-  const item = items[i];
-  if (item === undefined) throw new Error(`mafia: no seat ${i}`);
-  return item;
-}
+const at = <T>(items: readonly T[], i: number): T => seatAt(items, i, 'mafia');
 const roleOf = (s: State, seat: number): Role => at(s.roles, seat);
 const idOf = (s: State, seat: number): PlayerId => at(s.players, seat);
 
@@ -333,7 +330,7 @@ export const mafia: GameModule<State, Action, View> = {
     ratingWeight: 0.75,
     turnTimeoutMs: DAY_TOTAL_MS,
     hasHiddenInfo: true,
-    availability: 'public',
+    availability: 'test',
   },
 
   init(players, ctx) {
@@ -374,7 +371,7 @@ export const mafia: GameModule<State, Action, View> = {
     if (typeof raw !== 'object' || raw === null) return null;
     const r = raw as Record<string, unknown>;
     const target = r.target;
-    const valid = target === null || (typeof target === 'number' && Number.isInteger(target) && target >= 0 && target < MAX_PLAYERS);
+    const valid = target === null || isIntIn(target, 0, MAX_PLAYERS - 1);
     if (!valid) return null;
     if (r.type === 'night') return { type: 'night', target: target as number | null };
     if (r.type === 'vote') return { type: 'vote', target: target as number | null };

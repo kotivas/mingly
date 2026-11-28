@@ -27,7 +27,24 @@ export interface MemberRow {
 const GROUP_COLS = 'id, public_id, telegram_chat_id, title, season_id';
 const USER_COLS = 'id, telegram_id, first_name, last_name, username, photo_url';
 
-function toGroup(r: any): GroupRow {
+interface GroupDb {
+  id: number;
+  public_id: string;
+  telegram_chat_id: number;
+  title: string;
+  season_id: number;
+}
+
+interface UserDb {
+  id: number;
+  telegram_id: number;
+  first_name: string;
+  last_name: string | null;
+  username: string | null;
+  photo_url: string | null;
+}
+
+function toGroup(r: GroupDb): GroupRow {
   return {
     id: r.id,
     publicId: r.public_id,
@@ -37,7 +54,7 @@ function toGroup(r: any): GroupRow {
   };
 }
 
-function toUser(r: any): UserRow {
+function toUser(r: UserDb): UserRow {
   return {
     id: r.id,
     telegramId: r.telegram_id,
@@ -48,7 +65,7 @@ function toUser(r: any): UserRow {
   };
 }
 
-function toMember(r: any): MemberRow {
+function toMember(r: { rating: number; xp: number }): MemberRow {
   return { rating: r.rating, xp: r.xp };
 }
 

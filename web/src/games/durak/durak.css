@@ -6,18 +6,6 @@
    Works in light and dark theme.
    ========================================================================== */
 
-@property --dk-ring {
-  syntax: '<percentage>';
-  inherits: false;
-  initial-value: 100%;
-}
-
-@property --dk-ring-color {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: #d8315b;
-}
-
 /* In a match the Ready button is gone: only the tab bar is left to reserve room for. */
 .screen:has(.dk-table) {
   padding-bottom: calc(96px + var(--safe-bottom));
@@ -94,28 +82,7 @@
   flex: none;
 }
 
-.dk-ring {
-  position: absolute;
-  inset: -5px;
-  padding: 3px;
-  border-radius: 50%;
-  background: conic-gradient(var(--dk-ring-color) var(--dk-ring), var(--fill) 0);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  pointer-events: none;
-  animation:
-    dk-ring var(--dk-ring-ms) linear var(--dk-ring-delay) forwards,
-    dk-ring-color var(--dk-ring-ms) linear var(--dk-ring-delay) forwards;
-}
-
-/* No clock for this turn: a plain full ring. */
-.dk-ring.static {
-  --dk-ring-color: var(--accent);
-  animation: none;
-}
-
-.dk-tile > .dk-ring {
+.dk-tile > .turn-ring {
   inset: -4px;
   border-radius: 24px;
 }
@@ -206,9 +173,9 @@ button.dk-card {
   width: var(--cw);
   aspect-ratio: 5 / 7;
   border-radius: calc(var(--cw) * 0.15);
-  background: #fafafa;
-  color: #111114;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+  background: var(--card-face);
+  color: var(--card-ink);
+  box-shadow: var(--card-shadow), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
   opacity: 1;
   overflow: hidden;
   user-select: none;
@@ -257,9 +224,9 @@ button.dk-card {
 
 .dk-table .dk-card.dk-back {
   background:
-    repeating-linear-gradient(135deg, #1c1c1e 0 3px, transparent 3px 8px),
-    #fafafa;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), inset 0 0 0 3px #fafafa;
+    repeating-linear-gradient(135deg, var(--card-back-ink) 0 3px, transparent 3px 8px),
+    var(--card-face);
+  box-shadow: var(--card-shadow), inset 0 0 0 3px var(--card-face);
 }
 
 /* The stock and the table ------------------------------------------------------- */
@@ -507,16 +474,6 @@ button.dk-card {
 /* Animation -------------------------------------------------------------------
    Classes are set by durak.js only on what is new or changed, so re-painting the table does
    not replay anything. */
-
-@keyframes dk-ring {
-  from { --dk-ring: 100%; }
-  to   { --dk-ring: 0%; }
-}
-
-@keyframes dk-ring-color {
-  0%, 65% { --dk-ring-color: var(--accent); }
-  100%    { --dk-ring-color: var(--danger); }
-}
 
 /* A card lands on the table. */
 @keyframes dk-play {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Room, type LobbyUser } from '../src/lobby/room.js';
+import { soloGame } from './helpers/games.js';
 
 const user = (userId: number): LobbyUser => ({
   userId,
@@ -12,24 +13,27 @@ const user = (userId: number): LobbyUser => ({
 });
 
 function roomWith(limits: { min: number; max: number }, ...ids: number[]): Room {
-  const room = new Room(limits);
+  const room = new Room([soloGame('g', limits.min, limits.max)]);
   for (const id of ids) room.connectionOpened(user(id));
   return room;
 }
 
+/** The players the room would start a match with now, or null. */
+const pick = (room: Room): number[] | null => room.advance(0)?.players ?? null;
+
 describe('Room start rules', () => {
   it('does not start with too few ready players', () => {
     const room = roomWith({ min: 2, max: 2 }, 1, 2);
-    expect(room.pickPlayers()).toBeNull();
+    expect(pick(room)).toBeNull();
     room.setReady(1, true);
-    expect(room.pickPlayers()).toBeNull();
+    expect(pick(room)).toBeNull();
   });
 
   it('starts a 2-seat game as soon as two players are ready, even with others online', () => {
     const room = roomWith({ min: 2, max: 2 }, 1, 2, 3);
     room.setReady(1, true);
     room.setReady(3, true);
-    expect(room.pickPlayers()).toEqual([1, 3]);
+    expect(pick(room)).toEqual([1, 3]);
   });
 
   it('gives seats to the first players who pressed Ready', () => {
@@ -38,7 +42,7 @@ describe('Room start rules', () => {
     room.setReady(1, true);
     room.setReady(2, true);
     // The room would already have started at two; this checks the ordering rule itself.
-    expect(room.pickPlayers()).toEqual([3, 1]);
+    expect(pick(room)).toEqual([3, 1]);
   });
 
   it('un-readying gives up the seat order', () => {
@@ -48,16 +52,16 @@ describe('Room start rules', () => {
     room.setReady(1, false);
     room.setReady(1, true);
     room.setReady(3, true);
-    expect(room.pickPlayers()).toEqual([2, 1, 3]);
+    expect(pick(room)).toEqual([2, 1, 3]);
   });
 
   it('starts a flexible game only when every online player is ready', () => {
     const room = roomWith({ min: 2, max: 4 }, 1, 2, 3);
     room.setReady(1, true);
     room.setReady(2, true);
-    expect(room.pickPlayers()).toBeNull();
+    expect(pick(room)).toBeNull();
     room.setReady(3, true);
-    expect(room.pickPlayers()).toEqual([1, 2, 3]);
+    expect(pick(room)).toEqual([1, 2, 3]);
   });
 
   it('starts a flexible game once all seats are filled', () => {
@@ -65,13 +69,13 @@ describe('Room start rules', () => {
     room.setReady(1, true);
     room.setReady(2, true);
     room.setReady(3, true);
-    expect(room.pickPlayers()).toEqual([1, 2, 3]);
+    expect(pick(room)).toEqual([1, 2, 3]);
   });
 
   it('never starts a solo game below the minimum', () => {
     const room = roomWith({ min: 2, max: 2 }, 1);
     room.setReady(1, true);
-    expect(room.pickPlayers()).toBeNull();
+    expect(pick(room)).toBeNull();
   });
 
   it('ignores offline players when counting ready', () => {
@@ -79,9 +83,9 @@ describe('Room start rules', () => {
     room.setReady(1, true);
     room.setReady(2, true);
     room.connectionClosed(2, 0);
-    expect(room.pickPlayers()).toBeNull();
+    expect(pick(room)).toBeNull();
     room.connectionOpened(user(2));
-    expect(room.pickPlayers()).toEqual([1, 2]);
+    expect(pick(room)).toEqual([1, 2]);
   });
 });
 
@@ -134,7 +138,7 @@ describe('Room match lifecycle', () => {
     const room = roomWith({ min: 2, max: 2 }, 1, 2, 3);
     room.setReady(1, true);
     room.setReady(2, true);
-    room.startMatch(room.pickPlayers()!);
+    room.startMatch(pick(room)!, 'g');
     return room;
   }
 
@@ -142,7 +146,7 @@ describe('Room match lifecycle', () => {
     const room = started();
     const s = room.snapshot();
     expect(s.phase).toBe('playing');
-    expect(s.match).toEqual({ players: [1, 2], gameId: null, votes: [] });
+    expect(s.match).toEqual({ players: [1, 2], gameId: 'g', votes: [] });
     expect(s.players.map((p) => [p.userId, p.inMatch, p.ready])).toEqual([
       [1, true, false],
       [2, true, false],
@@ -153,7 +157,7 @@ describe('Room match lifecycle', () => {
   it('rejects ready while a match is running and never picks players again', () => {
     const room = started();
     expect(room.setReady(3, true)).toBe('match_in_progress');
-    expect(room.pickPlayers()).toBeNull();
+    expect(pick(room)).toBeNull();
   });
 
   it('keeps offline match players until the match ends', () => {

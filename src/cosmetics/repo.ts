@@ -34,3 +34,13 @@ export async function setEquipped(db: Db, telegramId: number, slot: Slot, itemId
     [telegramId, slot, itemId],
   );
 }
+
+/** Records a Stars payment. False when this charge was already recorded (Telegram repeated the update). */
+export async function recordPayment(db: Db, p: { chargeId: string; telegramId: number; itemId: string; stars: number }): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `INSERT INTO cosmetic_payments (charge_id, telegram_id, item_id, stars) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (charge_id) DO NOTHING`,
+    [p.chargeId, p.telegramId, p.itemId, p.stars],
+  );
+  return rowCount === 1;
+}

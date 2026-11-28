@@ -37,6 +37,12 @@
     var(--tg-safe-area-inset-bottom, 0px)
   );
 
+  /* Playing cards look the same in both themes: they are objects, not interface. */
+  --card-face: #fafafa;
+  --card-ink: #111114;
+  --card-back-ink: #1c1c1e;
+  --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+
   --blur: blur(16px) saturate(140%);
   --radius: 12px;
   --spring: cubic-bezier(0.32, 1.28, 0.5, 1);

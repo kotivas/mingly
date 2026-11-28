@@ -4,6 +4,7 @@
  */
 
 import type { GameModule, PlayerId } from '../plugin.js';
+import { isIntIn } from '../util.js';
 
 type Mark = 'X' | 'O';
 
@@ -74,7 +75,7 @@ export const tictactoe: GameModule<State, Action, View> = {
     if (typeof raw !== 'object' || raw === null) return null;
     const { type, cell } = raw as Record<string, unknown>;
     if (type !== 'place') return null;
-    if (typeof cell !== 'number' || !Number.isInteger(cell) || cell < 0 || cell > 8) return null;
+    if (!isIntIn(cell, 0, 8)) return null;
     return { type: 'place', cell };
   },
 

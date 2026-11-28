@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LobbyHub } from '../src/lobby/hub.js';
 import { Room, type LobbyUser } from '../src/lobby/room.js';
 import { FakeConn } from './helpers/runtime.js';
+import { soloGame } from './helpers/games.js';
 
 const user = (userId: number): LobbyUser => ({
   userId,
@@ -17,7 +18,7 @@ describe('LobbyHub match integration points', () => {
   it('calls onConnected after welcome and the lobby state', () => {
     const seen: Array<[number, number, string[]]> = [];
     const hub = new LobbyHub({
-      limits: { min: 2, max: 2 },
+      games: [soloGame()],
       onConnected: (g, u, conn) => seen.push([g, u, (conn as FakeConn).messages.map((m) => m.type)]),
     });
     hub.connect(5, user(7), new FakeConn());
@@ -26,7 +27,7 @@ describe('LobbyHub match integration points', () => {
 
   it('does not call onConnected for refused connections', () => {
     let calls = 0;
-    const hub = new LobbyHub({ limits: { min: 2, max: 2 }, maxConnectionsPerUser: 1, onConnected: () => calls++ });
+    const hub = new LobbyHub({ games: [soloGame()], maxConnectionsPerUser: 1, onConnected: () => calls++ });
     hub.connect(1, user(1), new FakeConn());
     hub.connect(1, user(1), new FakeConn());
     expect(calls).toBe(1);
@@ -35,7 +36,7 @@ describe('LobbyHub match integration points', () => {
   it('setHandlers replaces only the handlers it is given', () => {
     const log: string[] = [];
     const hub = new LobbyHub({
-      limits: { min: 2, max: 2 },
+      games: [soloGame()],
       onConnected: () => log.push('connected-1'),
       onMatchStart: () => log.push('start-1'),
     });
@@ -51,7 +52,7 @@ describe('LobbyHub match integration points', () => {
   });
 
   it('broadcastEach sends every connection its own payload and skips nulls', () => {
-    const hub = new LobbyHub({ limits: { min: 2, max: 2 } });
+    const hub = new LobbyHub({ games: [soloGame()] });
     const a = new FakeConn();
     const b = new FakeConn();
     const other = new FakeConn();
@@ -68,7 +69,7 @@ describe('LobbyHub match integration points', () => {
   });
 
   it('broadcastEach builds one payload per connection, so multi-device users get all of them', () => {
-    const hub = new LobbyHub({ limits: { min: 2, max: 2 } });
+    const hub = new LobbyHub({ games: [soloGame()] });
     const phone = new FakeConn();
     const desktop = new FakeConn();
     hub.connect(1, user(1), phone);
@@ -79,12 +80,12 @@ describe('LobbyHub match integration points', () => {
   });
 
   it('broadcastEach on an unknown room is a no-op', () => {
-    new LobbyHub({ limits: { min: 2, max: 2 } }).broadcastEach(99, () => 'x');
+    new LobbyHub({ games: [soloGame()] }).broadcastEach(99, () => 'x');
   });
 
   it('restoreMatch puts the room into the playing phase with offline players', () => {
     let clock = 1000;
-    const hub = new LobbyHub({ limits: { min: 2, max: 2 }, now: () => clock, graceMs: 100 });
+    const hub = new LobbyHub({ games: [soloGame()], now: () => clock, graceMs: 100 });
     hub.restoreMatch(1, [user(1), user(2)]);
 
     const late = new FakeConn();
@@ -109,7 +110,7 @@ describe('LobbyHub match integration points', () => {
   });
 
   it('endMatch after restoreMatch drops players who never came back', () => {
-    const hub = new LobbyHub({ limits: { min: 2, max: 2 } });
+    const hub = new LobbyHub({ games: [soloGame()] });
     hub.restoreMatch(1, [user(1), user(2)]);
     const a = new FakeConn();
     hub.connect(1, user(1), a);
@@ -121,7 +122,7 @@ describe('LobbyHub match integration points', () => {
 
 describe('Room.restoreMatch', () => {
   it('keeps existing presence untouched and marks only the match players', () => {
-    const room = new Room({ min: 2, max: 2 });
+    const room = new Room([soloGame()]);
     room.connectionOpened(user(9));
     room.restoreMatch([user(1), user(2)], 0);
     const s = room.snapshot();
@@ -130,7 +131,7 @@ describe('Room.restoreMatch', () => {
   });
 
   it('does not duplicate a player who is already present', () => {
-    const room = new Room({ min: 2, max: 2 });
+    const room = new Room([soloGame()]);
     room.connectionOpened(user(1));
     room.restoreMatch([user(1), user(2)], 0);
     expect(room.snapshot().players.filter((p) => p.userId === 1)).toHaveLength(1);

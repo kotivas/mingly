@@ -1,13 +1,19 @@
-// Cosmetics: the catalogue with what a player owns and wears, buying and wearing. Buying is only a
-// confirmation for now: nothing is charged, the item is granted at its listed price.
+// Cosmetics: the catalogue with what a player owns and wears, buying and wearing.
+//
+// A free item is granted at once. A paid one is bought with Telegram Stars: `buy` makes an invoice
+// link, the client opens it, Telegram asks the bot to confirm (`checkout`) and, once the player has
+// paid, reports the payment (`completePayment`), which is the only place that grants a paid item.
 
 import type { Pool } from 'pg';
+import { withTx } from '../db/pool.js';
 import { CATALOG, findItem, type Item, type Slot } from './catalog.js';
-import { equippedIds, grant, ownedIds, setEquipped } from './repo.js';
+import { equippedIds, grant, ownedIds, recordPayment, setEquipped } from './repo.js';
 
-export type CosmeticsErrorCode = 'unknown_item' | 'not_owned';
+export type CosmeticsErrorCode = 'unknown_item' | 'not_owned' | 'payments_unavailable';
 
-const HTTP_STATUS: Record<CosmeticsErrorCode, number> = { unknown_item: 404, not_owned: 409 };
+const HTTP_STATUS: Record<CosmeticsErrorCode, number> = { unknown_item: 404, not_owned: 409, payments_unavailable: 503 };
+
+export type Lang = 'ru' | 'en';
 
 export class CosmeticsError extends Error {
   readonly status: number;
@@ -27,8 +33,42 @@ export interface CosmeticsView {
   items: ShopItem[];
 }
 
+/** The shop after a purchase request; `invoice` is a link to pay when the item is not free. */
+export interface BuyResult extends CosmeticsView {
+  invoice: string | null;
+}
+
+const DESCRIPTION: Record<Lang, string> = { ru: 'Оформление карточки игрока', en: 'Player card nameplate' };
+
+const PAYLOAD_PREFIX = 'cos1';
+const CURRENCY = 'XTR';
+
+const payloadOf = (telegramId: number, itemId: string): string => `${PAYLOAD_PREFIX}:${telegramId}:${itemId}`;
+
+function parsePayload(payload: string): { telegramId: number; itemId: string } | null {
+  const m = /^cos1:(\d+):([a-z0-9_-]{1,40})$/.exec(payload);
+  return m ? { telegramId: Number(m[1]), itemId: m[2]! } : null;
+}
+
+/** What an invoice for one item says. `stars` is the whole price: Stars have no minor units. */
+export interface InvoiceRequest {
+  title: string;
+  description: string;
+  payload: string;
+  stars: number;
+}
+
+/** The parts of Telegram's pre_checkout_query and successful_payment that the shop looks at. */
+export interface PaymentInfo {
+  invoice_payload: string;
+  currency: string;
+  total_amount: number;
+}
+
 export interface CosmeticsDeps {
   pool: Pool;
+  /** Makes an invoice link in Stars; without it paid items cannot be bought. */
+  createInvoice?: (request: InvoiceRequest) => Promise<string>;
   /** Told when a player puts a nameplate on or takes it off, so open lobbies can show it at once. */
   onNameplateChange?: (userId: number, file: string | null) => void;
 }
@@ -49,12 +89,62 @@ export class CosmeticsService {
     return { items: CATALOG.map((item) => ({ ...item, owned: have.has(item.id), equipped: wearing.has(item.id) })) };
   }
 
-  /** Buys an item; buying one that is already owned changes nothing. */
-  async buy(telegramId: number, itemId: string): Promise<CosmeticsView> {
+  /**
+   * Starts buying an item. A free item is granted now; for a paid one the answer carries the invoice
+   * to pay. Buying an item the player already owns changes nothing.
+   */
+  async buy(telegramId: number, itemId: string, lang: Lang = 'en'): Promise<BuyResult> {
     const item = findItem(itemId);
     if (!item) throw new CosmeticsError('unknown_item');
-    await grant(this.deps.pool, telegramId, item.id, item.price);
-    return this.view(telegramId);
+    let invoice: string | null = null;
+    if (!(await ownedIds(this.deps.pool, telegramId)).includes(item.id)) {
+      if (item.price === 0) await grant(this.deps.pool, telegramId, item.id, 0);
+      else {
+        if (!this.deps.createInvoice) throw new CosmeticsError('payments_unavailable');
+        invoice = await this.deps.createInvoice({
+          title: item.name[lang] ?? item.name.en ?? item.id,
+          description: DESCRIPTION[lang],
+          payload: payloadOf(telegramId, item.id),
+          stars: item.price,
+        });
+      }
+    }
+    return { ...(await this.view(telegramId)), invoice };
+  }
+
+  /**
+   * Telegram asks whether a payment may go ahead (pre_checkout_query). Returns null to allow it, or the
+   * text Telegram shows the player when it is refused: a wrong price or payer, an item already owned.
+   */
+  async checkout(fromId: number, payment: PaymentInfo): Promise<string | null> {
+    const order = this.order(fromId, payment);
+    if (!order) return 'This purchase is not available.';
+    if ((await ownedIds(this.deps.pool, fromId)).includes(order.id)) return 'You already own this item.';
+    return null;
+  }
+
+  /** The player has paid: record the payment and grant the item. A payment Telegram repeats is ignored. */
+  async completePayment(fromId: number, payment: PaymentInfo & { telegram_payment_charge_id: string }): Promise<void> {
+    const order = this.order(fromId, payment);
+    if (!order) throw new Error(`Payment ${payment.telegram_payment_charge_id} does not match any item`);
+    await withTx(this.deps.pool, async (db) => {
+      const isNew = await recordPayment(db, {
+        chargeId: payment.telegram_payment_charge_id,
+        telegramId: fromId,
+        itemId: order.id,
+        stars: payment.total_amount,
+      });
+      if (isNew) await grant(db, fromId, order.id, payment.total_amount);
+    });
+  }
+
+  /** The item a payment is for, when it was made by its own buyer, in Stars, at the listed price. */
+  private order(fromId: number, payment: PaymentInfo): Item | null {
+    const parsed = parsePayload(payment.invoice_payload);
+    if (!parsed || parsed.telegramId !== fromId) return null;
+    const item = findItem(parsed.itemId);
+    if (!item || item.price === 0 || payment.currency !== CURRENCY || payment.total_amount !== item.price) return null;
+    return item;
   }
 
   /** Wears an owned item in its slot, or takes the slot's item off when `itemId` is null. */

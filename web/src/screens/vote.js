@@ -15,6 +15,7 @@ import { displayName } from '../lib/format.js';
 import * as haptic from '../lib/haptics.js';
 import { state, g } from '../state.js';
 import { render } from '../room.js';
+import { onLanguage } from '../lib/relang.js';
 
 const REVEAL_MS = 2000;
 /** Longest wait for the match after the reveal started; then the lobby is shown instead. */
@@ -197,3 +198,7 @@ export function finishReveal() {
     { once: true },
   );
 }
+
+onLanguage(() => {
+  if (g.lobby && state.lobby?.phase === 'voting') renderVoting();
+});

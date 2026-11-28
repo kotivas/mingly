@@ -1,4 +1,4 @@
-import { Room, type GameLimits, type GameOption, type LobbyUser, type SetReadyResult, type SetVoteResult } from './room.js';
+import { Room, type GameOption, type LobbyUser, type SetReadyResult, type SetVoteResult } from './room.js';
 
 /** Transport-agnostic client connection. */
 export interface Connection {
@@ -11,7 +11,7 @@ export interface HubHandlers {
    * Called once when a match should begin. The hub is already in the "playing" phase.
    * `voted` is true when the game was chosen by a vote, which players have just watched end.
    */
-  onMatchStart?: (groupId: number, playerIds: number[], gameId: string | null, voted: boolean) => void;
+  onMatchStart?: (groupId: number, playerIds: number[], gameId: string, voted: boolean) => void;
   /** Called after a connection has been welcomed and received the lobby state. */
   onConnected?: (groupId: number, userId: number, conn: Connection) => void;
   /**
@@ -22,12 +22,10 @@ export interface HubHandlers {
 }
 
 export interface HubOptions extends HubHandlers {
-  /** Games the players vote on. Takes precedence over `limits`. */
-  games?: readonly GameOption[];
+  /** Games the players vote on. */
+  games: readonly GameOption[];
   /** Games the test group votes on instead of `games` (public ones plus the ones in testing). */
   testGames?: readonly GameOption[];
-  /** A room that always plays one game, without voting. */
-  limits?: GameLimits;
   /** Tie-break between games with equal votes; Math.random by default. */
   random?: () => number;
   /** How long the game vote lasts. */
@@ -81,8 +79,8 @@ export class LobbyHub {
     if (this.attached.has(conn)) return { ok: true };
 
     let userConns = 0;
-    for (const a of this.attached.values()) {
-      if (a.groupId === groupId && a.userId === user.userId) userConns++;
+    for (const other of this.byGroup.get(groupId) ?? []) {
+      if (this.attached.get(other)?.userId === user.userId) userConns++;
     }
     if (userConns >= this.maxPerUser) return { ok: false, code: 'too_many_connections' };
 
@@ -200,12 +198,9 @@ export class LobbyHub {
     return this.rooms.size;
   }
 
-  private config(testGroup: boolean): readonly GameOption[] | GameLimits {
-    const { games, testGames, limits } = this.opts;
-    if (testGroup && testGames && testGames.length > 0) return testGames;
-    if (games && games.length > 0) return games;
-    if (limits) return limits;
-    throw new Error('LobbyHub needs `games` or `limits`');
+  private config(testGroup: boolean): readonly GameOption[] {
+    const { games, testGames } = this.opts;
+    return testGroup && testGames && testGames.length > 0 ? testGames : games;
   }
 
   private roomFor(groupId: number, testGroup = false): Room {

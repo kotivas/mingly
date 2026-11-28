@@ -117,12 +117,6 @@ button.plate-action:disabled {
   cursor: default;
 }
 
-/* The second tap of a purchase. */
-button.plate-action.confirm {
-  background: var(--accent);
-  color: #ffffff;
-}
-
 button.plate-action.off {
   background: var(--fill);
   color: var(--ink);

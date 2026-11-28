@@ -30,19 +30,12 @@ export type RoomPhase = 'lobby' | 'voting' | 'playing';
 
 /** Who is about to play what: the result of a start decision. */
 export interface StartPlan {
-  /** The voted game, or null in a room without voting. */
-  gameId: string | null;
+  gameId: string;
   players: number[];
 }
 
-export interface LobbyPlayerView {
-  userId: number;
-  firstName: string;
-  lastName: string | null;
-  username: string | null;
-  photoUrl: string | null;
-  tag: string | null;
-  isAdmin: boolean;
+/** What the clients see of a player: the profile, the nameplate always present, and the lobby state. */
+export interface LobbyPlayerView extends Omit<LobbyUser, 'nameplate'> {
   nameplate: string | null;
   online: boolean;
   ready: boolean;
@@ -69,8 +62,8 @@ export interface LobbyState {
   /** Set while the phase is `voting`. */
   voting: VotingView | null;
   /**
-   * The current match, or null outside a match. `gameId` is the game that was chosen (null in a
-   * room without voting) and `votes` how the voters voted, so the vote screen can show the result
+   * The current match, or null outside a match. `gameId` is the game that was chosen (null for a match
+   * restored after a restart) and `votes` how the voters voted, so the vote screen can show the result
    * while the match is being set up.
    */
   match: { players: number[]; gameId: string | null; votes: Array<{ userId: number; gameId: string }> } | null;
@@ -111,23 +104,13 @@ export class Room {
   private seq = 0;
 
   private options: GameOption[];
-  private readonly fixed: GameLimits | null;
   private readonly random: () => number;
   private readonly voteMs: number;
 
-  /**
-   * `config` is either the limits of the single game this room plays, or the list of games the
-   * players vote on once everybody is ready.
-   */
-  constructor(config: GameLimits | readonly GameOption[], opts: RoomOptions = {}) {
-    if (Array.isArray(config)) {
-      if (config.length === 0) throw new Error('A room needs at least one game');
-      this.options = [...config];
-      this.fixed = null;
-    } else {
-      this.options = [];
-      this.fixed = config as GameLimits;
-    }
+  /** `games` are the games the players choose from once everybody is ready (one game starts at once). */
+  constructor(games: readonly GameOption[], opts: RoomOptions = {}) {
+    if (games.length === 0) throw new Error('A room needs at least one game');
+    this.options = [...games];
     this.random = opts.random ?? Math.random;
     this.voteMs = opts.voteMs ?? DEFAULT_VOTE_MS;
   }
@@ -136,10 +119,10 @@ export class Room {
   testGroup = false;
 
   /** Replace the games of the vote; ignored while a vote is running, so it cannot change under the players. */
-  useGames(config: GameLimits | readonly GameOption[], testGroup: boolean): void {
+  useGames(games: readonly GameOption[], testGroup: boolean): void {
     this.testGroup = testGroup;
-    if (this.phase === 'voting' || !Array.isArray(config)) return;
-    this.options = [...config];
+    if (this.phase === 'voting') return;
+    this.options = [...games];
   }
 
   get isEmpty(): boolean {
@@ -244,33 +227,17 @@ export class Room {
    * Lobby: once every online player is ready (or as many are ready as the biggest game seats) the
    * ready players vote, unless only one game fits their number, which then starts at once.
    * Voting: ends when every voter still online has voted, or when time is up.
-   * A room with one fixed game starts as soon as enough players are ready, without any voting.
    */
   advance(nowMs: number): StartPlan | null {
-    if (this.phase === 'lobby') return this.fixed ? this.startFixed() : this.openVoting(nowMs);
+    if (this.phase === 'lobby') return this.openVoting(nowMs);
     if (this.phase === 'voting') return this.closeVoting(nowMs);
     return null;
-  }
-
-  /** Players only, for rooms with one fixed game. */
-  pickPlayers(): number[] | null {
-    return this.fixed ? (this.startFixed()?.players ?? null) : null;
   }
 
   private readyQueue(): { online: Presence[]; ready: Presence[] } {
     const online = this.online();
     const ready = online.filter((p) => p.ready).sort((a, b) => a.readySeq - b.readySeq);
     return { online, ready };
-  }
-
-  private startFixed(): StartPlan | null {
-    const limits = this.fixed!;
-    const { online, ready } = this.readyQueue();
-    if (ready.length >= limits.max) return { gameId: null, players: ready.slice(0, limits.max).map((p) => p.user.userId) };
-    if (ready.length >= limits.min && ready.length === online.length) {
-      return { gameId: null, players: ready.map((p) => p.user.userId) };
-    }
-    return null;
   }
 
   private openVoting(nowMs: number): StartPlan | null {
@@ -322,7 +289,7 @@ export class Room {
     for (const p of this.presence.values()) p.vote = null;
   }
 
-  startMatch(players: number[], gameId: string | null = null): void {
+  startMatch(players: number[], gameId: string): void {
     this.phase = 'playing';
     this.matchPlayers = [...players];
     this.matchGameId = gameId;
@@ -376,7 +343,7 @@ export class Room {
 
   snapshot(): LobbyState {
     const inMatch = new Set(this.matchPlayers ?? []);
-    const limits = this.fixed ?? {
+    const limits = {
       min: Math.min(...this.options.map((o) => o.min)),
       max: Math.max(...this.options.map((o) => o.max)),
     };
@@ -385,13 +352,7 @@ export class Room {
       phase: this.phase,
       limits,
       players: [...this.presence.values()].map((p) => ({
-        userId: p.user.userId,
-        firstName: p.user.firstName,
-        lastName: p.user.lastName,
-        username: p.user.username,
-        photoUrl: p.user.photoUrl,
-        tag: p.user.tag,
-        isAdmin: p.user.isAdmin,
+        ...p.user,
         nameplate: p.user.nameplate ?? null,
         online: p.connections > 0,
         ready: p.ready,

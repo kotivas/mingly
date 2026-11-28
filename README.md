@@ -155,6 +155,26 @@ The final `match` message carries `outcome.ratings: [{userId, before, after}]`.
 
 `GET /api/leaderboard` (Bearer token) returns the group's active members ordered by rating, then wins.
 
+## Cosmetics and payments
+
+Nameplates (the background of a player's card in the lobby) are listed in `src/cosmetics/nameplates.json`:
+`id`, `name` per language (`ru` and `en` are required), `file`, `preview` and `price` in Telegram Stars
+(0 = free). The shop is the Style tab, shown to the platform owner (`ADMIN_ID`) only; the server checks
+that on every `/api/cosmetics*` request.
+
+A free item is granted when it is bought. A paid one is bought with Telegram Stars (currency `XTR`, no
+payment provider):
+
+1. `POST /api/cosmetics/buy` creates an invoice link (`createInvoiceLink`) and returns it as `invoice`.
+2. The Mini App opens it with `Telegram.WebApp.openInvoice`.
+3. Telegram sends the bot a `pre_checkout_query`; the shop accepts it only for the payer's own order, at the
+   listed price, for an item not yet owned.
+4. After payment the bot receives `successful_payment`; only then is the item granted. The payment is stored
+   in `cosmetic_payments` by Telegram's charge id, so a repeated update changes nothing, and the same id is
+   what `refundStarPayment` takes if a payment has to be refunded.
+
+The bot must receive `pre_checkout_query` updates (`allowed_updates` in `src/index.ts`).
+
 ## Games
 
 Every room plays blackjack for now (the `GAME_ID` constant in `src/index.ts`); game voting will replace it.

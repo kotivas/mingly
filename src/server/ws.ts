@@ -163,9 +163,9 @@ export async function registerLobbySocket(
           return;
         }
 
-        let msg: any;
+        let msg: Record<string, unknown> | null;
         try {
-          msg = JSON.parse(data.toString());
+          msg = JSON.parse(data.toString()) as Record<string, unknown> | null;
         } catch {
           msg = null;
         }

@@ -58,7 +58,12 @@ if (config.testGroupChatId !== null) {
 
 const hub = new LobbyHub({ games: gameOptions, testGames: testGameOptions });
 // What a player wears is shown in the rooms they are in at once.
-const cosmetics = new CosmeticsService({ pool, onNameplateChange: (userId, file) => hub.setNameplate(userId, file) });
+const cosmetics = new CosmeticsService({
+  pool,
+  // Telegram Stars: the currency is XTR and there is no payment provider.
+  createInvoice: (r) => api.createInvoiceLink(r.title, r.description, r.payload, '', 'XTR', [{ label: r.title, amount: r.stars }]),
+  onNameplateChange: (userId, file) => hub.setNameplate(userId, file),
+});
 // A voted game is shown for a moment before its match begins (the clients play the reveal).
 const runner = new MatchRunner({ pool, hub, games, rate: applyMatchRating, startDelayMs: 2200 });
 
@@ -72,6 +77,7 @@ const bot = createBot({
   pool,
   members,
   adminTelegramId: config.adminTelegramId,
+  cosmetics,
   activeGames: () => runner.activeCount(),
 });
 
@@ -135,7 +141,7 @@ if (config.adminTelegramId !== null) {
 
 try {
   await bot.start({
-    allowed_updates: ['message', 'my_chat_member'],
+    allowed_updates: ['message', 'my_chat_member', 'pre_checkout_query'],
     onStart: (me) => console.log(`Bot @${me.username} started`),
   });
 } catch (err) {

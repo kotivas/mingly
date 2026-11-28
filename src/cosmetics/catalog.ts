@@ -12,8 +12,6 @@ export interface Item {
   name: Record<string, string>;
   /** The picture worn by the player, a path on the site. */
   file: string;
-  /** A smaller picture for the shop. */
-  preview: string;
   /** Price in Telegram Stars; 0 is free. */
   price: number;
 }
@@ -32,7 +30,6 @@ function load(slot: Slot, entries: readonly Entry[]): Item[] {
       /^[a-z0-9_-]{1,40}$/.test(e.id) &&
       validNames(e.name) &&
       e.file.startsWith('/cosmetics/') &&
-      e.preview.startsWith('/cosmetics/') &&
       Number.isInteger(e.price) &&
       e.price >= 0;
     if (!ok) throw new Error(`Invalid cosmetics entry: ${JSON.stringify(e)}`);

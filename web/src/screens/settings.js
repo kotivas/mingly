@@ -10,12 +10,13 @@ import { hapticsEnabled, setHaptics, motionMode, setMotion } from '../lib/prefer
 import { tap } from '../lib/haptics.js';
 import { telegram } from '../lib/telegram.js';
 import { ui } from '../state.js';
+import { onLanguage } from '../lib/relang.js';
 
 const makeSettings = page(settingsHtml);
 let themeSub = null;
 
-/** Build the tab once; `onLanguage` redraws the rest of the app after a language change. */
-export function initSettings(onLanguage) {
+/** Build the tab once; `onChange` redraws the rest of the app after a language change. */
+export function initSettings(onChange) {
   const screen = makeSettings();
   const r = refs(screen);
   themeSub = r.themeSub;
@@ -34,7 +35,7 @@ export function initSettings(onLanguage) {
   );
   bindSegmented(r.languageSeg, getLang(), (value) => {
     setLang(value);
-    onLanguage();
+    onChange();
   });
   bindLink(r.privacyRow, openPrivacy);
   ui.views.settings.replaceChildren(screen);
@@ -68,3 +69,5 @@ function bindLink(row, onOpen) {
 export function updateThemeSub() {
   if (themeSub) themeSub.textContent = t(`theme.${getThemeMode()}`);
 }
+
+onLanguage(updateThemeSub);

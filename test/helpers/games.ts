@@ -1,4 +1,8 @@
 import type { AnyGameModule, GameModule, PlayerId } from '../../src/games/plugin.js';
+import type { GameOption } from '../../src/lobby/room.js';
+
+/** A room's only game: it starts as soon as enough players are ready, without a vote. */
+export const soloGame = (id = 'solo', min = 2, max = 2): GameOption => ({ id, title: id, min, max });
 
 /**
  * Test games that exercise what tic-tac-toe does not:

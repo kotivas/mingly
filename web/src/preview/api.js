@@ -42,19 +42,28 @@ function invitableNow() {
 // The cosmetics shop of the platform owner, kept in memory like the rest of the preview.
 const SHOP = [
   { id: 'malina', slot: 'nameplate', name: { ru: 'Малина', en: 'Raspberry' }, file: '/cosmetics/nameplates/malina.webp', preview: '/cosmetics/nameplates/malina-preview.webp', price: 0 },
+  { id: 'demo', slot: 'nameplate', name: { ru: 'Демо', en: 'Demo' }, file: '/cosmetics/nameplates/malina.webp', preview: '/cosmetics/nameplates/malina-preview.webp', price: 50 },
 ];
 const shop = { owned: new Set(), worn: null };
 
 /** The picture of the nameplate worn in the preview, for the lobby. */
 export const wornNameplate = () => SHOP.find((i) => i.id === shop.worn)?.file ?? null;
 
+/** The preview's payment sheet: paying an invoice gives the item. */
+export function payInvoice(url) {
+  const id = String(url).replace('preview-invoice:', '');
+  if (SHOP.some((i) => i.id === id)) shop.owned.add(id);
+}
+
 const shopView = () => ({ items: SHOP.map((i) => ({ ...i, owned: shop.owned.has(i.id), equipped: shop.worn === i.id })) });
 
 function route(method, path, body, headers) {
   if (method === 'POST' && path === '/api/cosmetics') return shopView();
   if (method === 'POST' && path === '/api/cosmetics/buy') {
-    if (SHOP.some((i) => i.id === body?.id)) shop.owned.add(body.id);
-    return shopView();
+    const item = SHOP.find((i) => i.id === body?.id);
+    if (item && item.price === 0) shop.owned.add(item.id);
+    // A paid item answers with an invoice; the preview's payment sheet (preview/telegram.js) pays it.
+    return { ...shopView(), invoice: item && item.price > 0 && !shop.owned.has(item.id) ? `preview-invoice:${item.id}` : null };
   }
   if (method === 'POST' && path === '/api/cosmetics/equip') {
     shop.worn = body?.id && shop.owned.has(body.id) ? body.id : null;

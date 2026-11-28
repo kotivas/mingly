@@ -22,10 +22,11 @@
 import html from './durak.html?raw';
 import { parts, refs } from '../../lib/dom.js';
 import { t } from '../../lib/i18n.js';
+import { SUITS, isRedSuit } from '../../lib/cards.js';
+import { turnRing } from '../../lib/turnRing.js';
 
 const make = parts(html);
 
-const SUITS = ['♠', '♥', '♦', '♣'];
 const RANKS = ['6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
 
 /** The last bout stays on the table a little longer before the result screen covers it. */
@@ -80,7 +81,7 @@ function faceNode(card, trump, tag) {
   r.rank.textContent = rank;
   r.suit.textContent = SUITS[suit];
   r.big.textContent = SUITS[suit];
-  if (suit === 1 || suit === 2) node.classList.add('red');
+  if (isRedSuit(suit)) node.classList.add('red');
   if (suit === trump) node.classList.add('trump');
   node.setAttribute('aria-label', `${rank} ${SUITS[suit]}`);
   return node;
@@ -94,21 +95,9 @@ function sortedHand(hand, trump) {
 
 // --- Turn clock ---------------------------------------------------------------
 
-// The ring around the avatar (or my tile) of the player on turn. `ctx.timer.remaining()` is read
-// now, so the ring starts at the right point however long a repaint was held back.
-function turnRing(ctx, view, id) {
-  if (view.settled || view.phase === 'finished' || !view.active.includes(id)) return null;
-  const ring = make('ring');
-  const total = ctx.timer?.totalMs ?? null;
-  const left = ctx.timer?.remaining() ?? null;
-  if (!total || left === null) {
-    ring.classList.add('static');
-    return ring;
-  }
-  ring.style.setProperty('--dk-ring-ms', `${total}ms`);
-  // A negative delay starts the animation part-way through.
-  ring.style.setProperty('--dk-ring-delay', `${Math.min(0, left - total)}ms`);
-  return ring;
+// The ring around the avatar (or my tile) of the player on turn.
+function seatRing(ctx, view, id) {
+  return view.settled || view.phase === 'finished' || !view.active.includes(id) ? null : turnRing(ctx.timer);
 }
 
 // --- Animation diff ---------------------------------------------------------
@@ -181,7 +170,7 @@ function playerBlock(seat, view, ctx, anim) {
   if (view.active.includes(seat.id)) block.classList.add('active');
   if (!live) block.classList.add('inactive');
   r.avatar.replaceWith(ctx.avatar(seat.id));
-  const ring = turnRing(ctx, view, seat.id);
+  const ring = seatRing(ctx, view, seat.id);
   if (ring) r.face.append(ring);
 
   r.name.textContent = ctx.name(seat.id);
@@ -215,7 +204,7 @@ function stockNode(view) {
   } else {
     r.deckN.remove();
     r.mark.textContent = SUITS[view.trump];
-    if (view.trump === 1 || view.trump === 2) r.mark.classList.add('red');
+    if (isRedSuit(view.trump)) r.mark.classList.add('red');
     r.mark.setAttribute('aria-label', t('dk.trump'));
   }
   return box;
@@ -378,7 +367,7 @@ function meBlock(seat, view, ctx, anim, state, moves, repaint) {
   if (anim.animate && before !== undefined && before !== seat.count) r.count.classList.add('dk-bump');
   anim.next.counts.set(seat.id, seat.count);
   r.tile.setAttribute('aria-label', `${ctx.name(seat.id)} (${t('group.you')})`);
-  const ring = turnRing(ctx, view, seat.id);
+  const ring = seatRing(ctx, view, seat.id);
   if (ring) r.tile.append(ring);
   r.hand.replaceWith(handNode(view, ctx, anim, state, moves, repaint));
   return block;

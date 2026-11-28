@@ -37,11 +37,6 @@ export interface MatchRunnerDeps {
   hub: LobbyHub;
   games: GameRegistry;
   /**
-   * Game for rooms that start without a vote (the hub reports `gameId: null` for those).
-   * Rooms with a vote start the game the players picked, so this may be left out.
-   */
-  gameId?: string;
-  /**
    * How long to wait before a match whose game was just voted for begins. The clients use the
    * time to show the chosen game, and the first turn's clock only starts afterwards.
    * Default: none.
@@ -108,7 +103,6 @@ export class MatchRunner implements MatchPort {
   private readonly pool: pg.Pool;
   private readonly hub: LobbyHub;
   private readonly games: GameRegistry;
-  private readonly gameId: string | null;
   private readonly startDelayMs: number;
   private readonly now: () => number;
   private readonly scheduler: Scheduler;
@@ -122,7 +116,6 @@ export class MatchRunner implements MatchPort {
     this.pool = deps.pool;
     this.hub = deps.hub;
     this.games = deps.games;
-    this.gameId = deps.gameId ?? null;
     this.startDelayMs = deps.startDelayMs ?? 0;
     this.now = deps.now ?? Date.now;
     this.scheduler = deps.scheduler ?? realScheduler;
@@ -148,10 +141,9 @@ export class MatchRunner implements MatchPort {
   // -------------------------------------------------------------------------
 
   /**
-   * Create and begin a match of `gameId` (the voted game; null = the runner's default game).
-   * Never throws: on failure the room returns to the lobby.
+   * Create and begin a match of `gameId`. Never throws: on failure the room returns to the lobby.
    */
-  async start(groupId: number, playerIds: number[], gameId: string | null = null, voted = false): Promise<void> {
+  async start(groupId: number, playerIds: number[], gameId: string, voted = false): Promise<void> {
     if (this.stopped) return;
     try {
       // The players have just watched the vote end: the room shows the chosen game for a moment.
@@ -159,9 +151,7 @@ export class MatchRunner implements MatchPort {
         await new Promise<void>((resolve) => this.scheduler.set(resolve, this.startDelayMs));
         if (this.stopped) return;
       }
-      const chosen = gameId ?? this.gameId;
-      if (chosen === null) throw new Error('No game to start: the room gave none and no default is set');
-      const game = this.games.require(chosen);
+      const game = this.games.require(gameId);
       const { minPlayers, maxPlayers } = game.manifest;
       if (playerIds.length < minPlayers || playerIds.length > maxPlayers) {
         throw new Error(`Game ${game.manifest.id} cannot start with ${playerIds.length} players`);
@@ -342,20 +332,8 @@ export class MatchRunner implements MatchPort {
    */
   private async commit(match: ActiveMatch, next: unknown): Promise<'committed' | 'aborted'> {
     const outcome = match.game.getOutcome(next);
-
     if (!outcome) {
-      const ok = await updateMatchState(this.pool, {
-        matchId: match.id,
-        expectedVersion: match.version,
-        state: next,
-        deadlineMs: match.game.getTurn(next).deadline,
-      });
-      if (!ok) throw new Error('Match version conflict');
-
-      match.state = next;
-      match.version++;
-      this.schedule(match);
-      this.broadcast(match, 'active');
+      await this.commitMove(match, next);
       return 'committed';
     }
 
@@ -367,7 +345,28 @@ export class MatchRunner implements MatchPort {
       await this.abort(match, 'invalid_outcome');
       return 'aborted';
     }
+    await this.commitFinal(match, next, result);
+    return 'committed';
+  }
 
+  /** A move that does not end the match. */
+  private async commitMove(match: ActiveMatch, next: unknown): Promise<void> {
+    const ok = await updateMatchState(this.pool, {
+      matchId: match.id,
+      expectedVersion: match.version,
+      state: next,
+      deadlineMs: match.game.getTurn(next).deadline,
+    });
+    if (!ok) throw new Error('Match version conflict');
+
+    match.state = next;
+    match.version++;
+    this.schedule(match);
+    this.broadcast(match, 'active');
+  }
+
+  /** The move that ends the match: store the result with the rating, then tell everybody. */
+  private async commitFinal(match: ActiveMatch, next: unknown, result: MatchResult): Promise<void> {
     const finished: FinishedMatch = {
       matchId: match.id,
       groupId: match.groupId,
@@ -417,7 +416,6 @@ export class MatchRunner implements MatchPort {
     }
 
     this.hub.endMatch(match.groupId);
-    return 'committed';
   }
 
   /** Check the game's outcome covers every player exactly once and convert ids. */
@@ -544,7 +542,6 @@ export class MatchRunner implements MatchPort {
     if (payload !== null) conn.send(payload);
   }
 
-  /** The `match` message for one viewer; players see their own view, everyone else a spectator view. */
   /** Whether the user still takes part in the match: they sit at the table and are not out of the game. */
   private isPlaying(match: ActiveMatch, userId: number): boolean {
     if (!match.players.includes(userId)) return false;
@@ -563,6 +560,7 @@ export class MatchRunner implements MatchPort {
     return n;
   }
 
+  /** The `match` message for one viewer; players see their own view, everyone else a spectator view. */
   private message(
     match: ActiveMatch,
     userId: number,

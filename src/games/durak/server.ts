@@ -47,6 +47,7 @@
 //   card or has said "take", transfers are over.
 
 import type { GameContext, GameModule, PlayerId } from '../plugin.js';
+import { at as seatAt, isIntIn } from '../util.js';
 
 /** Time for the leader and for a defender who has open cards. */
 export const TURN_TIMEOUT_MS = 30_000;
@@ -155,7 +156,7 @@ export interface View {
 
 // --- Rules ------------------------------------------------------------------------------
 
-const isCard = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < DECK_SIZE;
+const isCard = (v: unknown): v is number => isIntIn(v, 0, DECK_SIZE - 1);
 
 export function beats(attack: number, defense: number, trump: number): boolean {
   if (suitOf(attack) === suitOf(defense)) return rankOf(defense) > rankOf(attack);
@@ -196,8 +197,7 @@ function transferCards(s: State, seat: number): number[] {
   if (!first || s.table.some((p) => p.d !== null || rankOf(p.a) !== rankOf(first.a))) return [];
   const next = nextIn(s, seat);
   if (next < 0) return [];
-  const limit = Math.min(s.bout === 1 ? FIRST_BOUT_LIMIT : BOUT_LIMIT, handOf(s, next).length);
-  if (s.table.length + 1 > limit) return [];
+  if (s.table.length + 1 > boutCap(s, next)) return [];
   return handOf(s, seat).filter((c) => rankOf(c) === rankOf(first.a));
 }
 
@@ -211,15 +211,14 @@ function defenseOptions(s: State, seat: number): { target: number; cards: number
 
 // --- Seats ------------------------------------------------------------------------------
 
-// Seats are always valid indexes. Under noUncheckedIndexedAccess these helpers turn "possibly
-// undefined" into one explicit invariant check instead of `!` all over the code.
-function at<T>(items: readonly T[], i: number): T {
-  const item = items[i];
-  if (item === undefined) throw new Error(`durak: no seat ${i}`);
-  return item;
-}
+// Seats are always valid indexes.
+const at = <T>(items: readonly T[], i: number): T => seatAt(items, i, 'durak');
 
 const handOf = (s: State, seat: number): number[] => at(s.hands, seat);
+
+/** Most cards that may lie on the table while `defender` defends: a bout limit, and no more than the defender holds. */
+const boutCap = (s: State, defender: number): number =>
+  Math.min(s.bout === 1 ? FIRST_BOUT_LIMIT : BOUT_LIMIT, handOf(s, defender).length);
 const idOf = (s: State, seat: number): PlayerId => at(s.players, seat);
 
 function playingSeats(s: State): number[] {
@@ -288,7 +287,7 @@ function beginBout(s: State, attacker: number): void {
   s.passed = s.players.map(() => false);
   s.taking = false;
   s.phase = 'lead';
-  s.cap = Math.min(s.bout === 1 ? FIRST_BOUT_LIMIT : BOUT_LIMIT, handOf(s, s.defender).length);
+  s.cap = boutCap(s, s.defender);
 }
 
 function refill(s: State): void {
@@ -528,7 +527,7 @@ const createDurak = (variant: Variant): GameModule<State, Action, View> => ({
       const valid = cards.length >= 1 && cards.length <= BOUT_LIMIT && cards.every(isCard) && new Set(cards).size === cards.length;
       return valid ? { type: 'attack', cards: cards as number[] } : null;
     }
-    if (r.type === 'defend' && isCard(r.card) && typeof r.target === 'number' && Number.isInteger(r.target) && r.target >= 0 && r.target < BOUT_LIMIT) {
+    if (r.type === 'defend' && isCard(r.card) && isIntIn(r.target, 0, BOUT_LIMIT - 1)) {
       return { type: 'defend', card: r.card, target: r.target };
     }
     return null;
@@ -560,7 +559,7 @@ const createDurak = (variant: Variant): GameModule<State, Action, View> => ({
       // The attack moves on: the one who transferred now attacks, the next player defends.
       s.attacker = seat;
       s.defender = nextIn(s, seat);
-      s.cap = Math.min(s.bout === 1 ? FIRST_BOUT_LIMIT : BOUT_LIMIT, handOf(s, s.defender).length);
+      s.cap = boutCap(s, s.defender);
       s.passed = s.players.map(() => false);
     } else if (action.type === 'defend') {
       if (!defending) return { ok: false, error: 'wrong_phase' };

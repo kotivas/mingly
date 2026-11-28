@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LobbyHub, type Connection } from '../src/lobby/hub.js';
 import type { LobbyUser } from '../src/lobby/room.js';
+import { soloGame } from './helpers/games.js';
 
 class FakeConn implements Connection {
   messages: any[] = [];
@@ -38,7 +39,7 @@ describe('LobbyHub', () => {
     clock = 0;
     started = [];
     hub = new LobbyHub({
-      limits: { min: 2, max: 2 },
+      games: [soloGame()],
       graceMs: 10_000,
       maxConnectionsPerUser: 2,
       now: () => clock,

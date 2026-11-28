@@ -1,0 +1,46 @@
+/* The turn ring of the card games (lib/turnRing.js): a ring around an avatar, which drains over the
+   turn and turns red near the end. The parent is positioned by the game; `.tile` rings go around a
+   rounded tile instead of an avatar. */
+
+@property --turn-pct {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+
+@property --turn-color {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #d8315b;
+}
+
+.turn-ring {
+  position: absolute;
+  inset: -5px;
+  padding: 3px;
+  border-radius: 50%;
+  background: conic-gradient(var(--turn-color) var(--turn-pct), var(--fill) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+  animation:
+    turn-ring var(--turn-ms) linear var(--turn-delay) forwards,
+    turn-ring-color var(--turn-ms) linear var(--turn-delay) forwards;
+}
+
+/* No clock for this turn: a plain full ring. */
+.turn-ring.static {
+  --turn-color: var(--accent);
+  animation: none;
+}
+
+@keyframes turn-ring {
+  from { --turn-pct: 100%; }
+  to   { --turn-pct: 0%; }
+}
+
+@keyframes turn-ring-color {
+  0%, 65% { --turn-color: var(--accent); }
+  100%    { --turn-color: var(--danger); }
+}

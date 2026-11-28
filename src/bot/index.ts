@@ -10,6 +10,7 @@ import {
   updateGroupTitle,
   upsertGroup,
 } from '../db/repo.js';
+import type { CosmeticsService } from '../cosmetics/service.js';
 import type { ChatMemberLookup } from '../telegram/members.js';
 import { MSG } from './messages.js';
 
@@ -22,6 +23,8 @@ export interface BotDeps {
   adminTelegramId?: number | null;
   /** Number of matches running right now. */
   activeGames?: () => number;
+  /** Confirms and records Telegram Stars payments for cosmetics; without it every payment is refused. */
+  cosmetics?: Pick<CosmeticsService, 'checkout' | 'completePayment'>;
   /** Pre-filled bot info; skips the getMe call on startup (used in tests). */
   botInfo?: UserFromGetMe;
 }
@@ -149,6 +152,25 @@ export function createBot(deps: BotDeps): Bot {
     const wasOut = before.status === 'left' || before.status === 'kicked';
     const isIn = after.status === 'member' || after.status === 'administrator';
     if (wasOut && isIn) await ctx.api.sendMessage(chat.id, MSG.addedToGroup);
+  });
+
+  // Stars payments. Telegram waits ten seconds for the answer to a pre-checkout query; a payment is
+  // only taken after it is confirmed. The item is granted when the payment is reported as successful.
+  bot.on('pre_checkout_query', async (ctx) => {
+    const q = ctx.preCheckoutQuery;
+    let error: string | null = 'Payments are unavailable right now.';
+    try {
+      if (deps.cosmetics) error = await deps.cosmetics.checkout(q.from.id, q);
+    } catch (err) {
+      console.error('Pre-checkout check failed', err);
+    }
+    await ctx.answerPreCheckoutQuery(error === null, error === null ? undefined : error);
+  });
+
+  bot.on('message:successful_payment', async (ctx) => {
+    // Not caught here on purpose: grammY logs it through bot.catch, and the charge id in the log
+    // is what lets the owner grant the item by hand or refund the Stars.
+    await deps.cosmetics?.completePayment(ctx.from.id, ctx.message.successful_payment);
   });
 
   bot.catch((err) => {
