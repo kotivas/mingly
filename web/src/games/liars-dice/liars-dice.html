@@ -1,0 +1,51 @@
+<!-- Liar's Dice table. liars-dice.js clones and fills these templates. -->
+
+<template id="seats"><div class="ld-seats"></div></template>
+
+<template id="seat">
+  <div class="ld-seat">
+    <div class="ld-av" data-ref="face"><span data-ref="avatar"></span></div>
+    <div class="ld-name" data-ref="name"></div>
+    <div class="ld-count" data-ref="count"></div>
+  </div>
+</template>
+
+<template id="bid"><div class="ld-bid"></div></template>
+<template id="die"><span class="ld-die"></span></template>
+<template id="dice"><div class="ld-dice"></div></template>
+
+<template id="reveal">
+  <div class="ld-reveal">
+    <div class="ld-reveal-title" data-ref="title"></div>
+    <div class="ld-reveal-rows" data-ref="rows"></div>
+    <div class="ld-reveal-result" data-ref="result"></div>
+  </div>
+</template>
+<template id="reveal-row">
+  <div class="ld-reveal-row">
+    <span class="ld-reveal-name" data-ref="name"></span>
+    <span data-ref="dice"></span>
+  </div>
+</template>
+
+<template id="controls">
+  <div class="ld-controls">
+    <div class="ld-stepper">
+      <div class="ld-step">
+        <button type="button" data-ref="qtyDown" aria-label="−">−</button>
+        <span class="ld-step-value" data-ref="qty"></span>
+        <button type="button" data-ref="qtyUp" aria-label="+">+</button>
+      </div>
+      <span class="ld-times">×</span>
+      <div class="ld-step">
+        <button type="button" data-ref="faceDown" aria-label="−">−</button>
+        <span class="ld-step-value" data-ref="face"></span>
+        <button type="button" data-ref="faceUp" aria-label="+">+</button>
+      </div>
+    </div>
+    <div class="ld-buttons">
+      <button type="button" data-ref="raise" data-i18n="ld.bid"></button>
+      <button type="button" class="tint" data-ref="call" data-i18n="ld.call"></button>
+    </div>
+  </div>
+</template>

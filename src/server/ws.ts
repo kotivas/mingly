@@ -40,7 +40,7 @@ export interface LobbySocketOptions {
   maxMessagesPerSec?: number;
 }
 
-const MAX_PAYLOAD_BYTES = 4096;
+const MAX_PAYLOAD_BYTES = 16_384;
 // A client that falls this far behind is dropped instead of buffering without bound.
 const MAX_BUFFERED_BYTES = 1024 * 1024;
 

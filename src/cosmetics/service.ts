@@ -7,11 +7,28 @@
 import type { Pool } from 'pg';
 import { withTx } from '../db/pool.js';
 import { CATALOG, findItem, type Item, type Slot } from './catalog.js';
-import { equippedIds, grant, ownedIds, recordPayment, setEquipped } from './repo.js';
+import {
+  equippedIds,
+  findPayment,
+  grant,
+  markRefunded,
+  ownedIds,
+  paymentsByUsername,
+  recordPayment,
+  revoke,
+  setEquipped,
+  type PaymentRow,
+} from './repo.js';
 
-export type CosmeticsErrorCode = 'unknown_item' | 'not_owned' | 'payments_unavailable';
+export type CosmeticsErrorCode = 'unknown_item' | 'not_owned' | 'payments_unavailable' | 'unknown_payment' | 'already_refunded';
 
-const HTTP_STATUS: Record<CosmeticsErrorCode, number> = { unknown_item: 404, not_owned: 409, payments_unavailable: 503 };
+const HTTP_STATUS: Record<CosmeticsErrorCode, number> = {
+  unknown_item: 404,
+  not_owned: 409,
+  payments_unavailable: 503,
+  unknown_payment: 404,
+  already_refunded: 409,
+};
 
 export type Lang = 'ru' | 'en';
 
@@ -69,6 +86,8 @@ export interface CosmeticsDeps {
   pool: Pool;
   /** Makes an invoice link in Stars; without it paid items cannot be bought. */
   createInvoice?: (request: InvoiceRequest) => Promise<string>;
+  /** Returns the Stars of a payment to the buyer (Telegram refundStarPayment); without it nothing can be refunded. */
+  refundStars?: (telegramId: number, chargeId: string) => Promise<void>;
   /** Told when a player puts a nameplate on or takes it off, so open lobbies can show it at once. */
   onNameplateChange?: (userId: number, file: string | null) => void;
 }
@@ -135,6 +154,30 @@ export class CosmeticsService {
         stars: payment.total_amount,
       });
       if (isNew) await grant(db, fromId, order.id, payment.total_amount);
+    });
+  }
+
+  /** Payments of a user by Telegram username, newest first. */
+  payments(username: string): Promise<PaymentRow[]> {
+    return paymentsByUsername(this.deps.pool, username);
+  }
+
+  /**
+   * Refunds a payment by its charge id: Telegram returns the Stars first, then the item is taken away
+   * from the buyer. The payment row is locked meanwhile, so two refunds of one payment cannot both go through.
+   */
+  async refund(chargeId: string): Promise<PaymentRow> {
+    const refundStars = this.deps.refundStars;
+    if (!refundStars) throw new CosmeticsError('payments_unavailable');
+    return withTx(this.deps.pool, async (db) => {
+      const payment = await findPayment(db, chargeId, true);
+      if (!payment) throw new CosmeticsError('unknown_payment');
+      if (payment.refundedAt) throw new CosmeticsError('already_refunded');
+      await refundStars(payment.telegramId, payment.chargeId);
+      await markRefunded(db, payment.chargeId);
+      await revoke(db, payment.telegramId, payment.itemId);
+      this.deps.onNameplateChange?.(payment.telegramId, null);
+      return { ...payment, refundedAt: new Date() };
     });
   }
 

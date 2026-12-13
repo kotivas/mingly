@@ -25,6 +25,8 @@ export const GAMES = [
   { id: 'blackjack', title: 'Blackjack', min: 2, max: 5 },
   { id: 'ultimo', title: 'Ultimo', min: 2, max: 10 },
   { id: 'durak', title: 'Durak', min: 2, max: 6 },
+  { id: 'liars-dice', title: "Liar's Dice", min: 2, max: 6 },
+  { id: 'telephone', title: 'Telephone', min: 3, max: 8 },
   { id: 'durak-transfer', title: 'Transfer Durak', min: 2, max: 6 },
 ];
 

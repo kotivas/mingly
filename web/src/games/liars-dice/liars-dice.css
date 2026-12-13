@@ -1,0 +1,176 @@
+/* Liar's Dice */
+
+.ld-table {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.screen:has(> .ld-table) {
+  padding-bottom: calc(80px + var(--safe-bottom));
+}
+
+.ld-seats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 14px;
+}
+
+.ld-seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 72px;
+  text-align: center;
+}
+
+.ld-seat.inactive {
+  opacity: 0.45;
+}
+
+.ld-av {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.ld-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.ld-count {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ld-count[data-dice]::before {
+  content: '⚄ ';
+  opacity: 0.6;
+}
+
+.ld-seat.bidder .ld-name {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.ld-bid {
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  min-height: 24px;
+}
+
+.ld-dice {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.ld-table > .ld-dice {
+  align-self: center;
+}
+
+.ld-die {
+  font-size: 44px;
+  line-height: 1;
+  color: var(--card-ink);
+  background: var(--card-face);
+  border-radius: 10px;
+  padding: 0 2px;
+  box-shadow: var(--card-shadow);
+  user-select: none;
+}
+
+.ld-reveal .ld-die {
+  font-size: 28px;
+  border-radius: 7px;
+}
+
+.ld-die.hit {
+  color: var(--accent);
+  outline: 2px solid var(--accent);
+}
+
+.ld-reveal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--accent-tint);
+  font-size: 14px;
+}
+
+.ld-reveal-title,
+.ld-reveal-result {
+  text-align: center;
+  font-weight: 600;
+}
+
+.ld-reveal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ld-reveal-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ld-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ld-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.ld-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ld-step button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 22px;
+}
+
+.ld-step-value {
+  min-width: 36px;
+  text-align: center;
+  font-size: 30px;
+  font-weight: 600;
+}
+
+.ld-times {
+  font-size: 20px;
+  opacity: 0.6;
+}
+
+.ld-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.ld-buttons button {
+  flex: 1;
+}

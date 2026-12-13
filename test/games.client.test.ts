@@ -29,6 +29,13 @@ describe('every server game has what the client needs', () => {
     }
   });
 
+  it('a description and rules for the Games tab in every language', () => {
+    for (const lang of ['ru', 'en']) {
+      const keys = localeKeys(lang);
+      expect(ids.filter((id) => !keys.has(`games.${id}.about`) || !keys.has(`games.${id}.rules`)), lang).toEqual([]);
+    }
+  });
+
   it('an icon, when the game is offered to every group', () => {
     const publicIds = registry.listAvailable(false).map((g) => g.manifest.id);
     expect(publicIds.filter((id) => !existsSync(join(WEB, `public/games/icons/${id}.png`)))).toEqual([]);

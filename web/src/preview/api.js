@@ -1,6 +1,6 @@
 // Answers the app's /api calls in the browser. Every other request goes to the network as usual,
 // so Vite's own requests are not touched.
-import { ME, GROUPS, OTHERS, groupById, groupPhoto } from './data.js';
+import { ME, GROUPS, GAMES, OTHERS, groupById, groupPhoto } from './data.js';
 
 const TOKEN = 'preview-token:';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -81,6 +81,17 @@ function route(method, path, body, headers) {
   const token = String(headers?.get?.('authorization') ?? headers?.authorization ?? '').replace('Bearer ', '');
   if (!token.startsWith(TOKEN)) return null;
   const group = groupById(token.slice(TOKEN.length));
+  if (method === 'GET' && path === '/api/games') {
+    return {
+      games: GAMES.filter((g) => g.id !== 'tictactoe').map((g, i) => ({
+        id: g.id,
+        minPlayers: g.min,
+        maxPlayers: g.max,
+        turnSec: 30,
+        avgSec: i % 2 === 0 ? 420 + i * 60 : null,
+      })),
+    };
+  }
   if (path === '/api/me') return profileOf(group);
   if (path === '/api/leaderboard') return { players: leaderboardOf(group) };
   if (method === 'GET' && path === '/api/invite/candidates') return { cooldownSec: COOLDOWN_SEC, candidates: invitableNow() };

@@ -44,3 +44,57 @@ export async function recordPayment(db: Db, p: { chargeId: string; telegramId: n
   );
   return rowCount === 1;
 }
+
+export interface PaymentRow {
+  chargeId: string;
+  telegramId: number;
+  username: string | null;
+  itemId: string;
+  stars: number;
+  paidAt: Date;
+  refundedAt: Date | null;
+}
+
+const PAYMENT_COLUMNS = `p.charge_id, p.telegram_id, u.username, p.item_id, p.stars, p.paid_at, p.refunded_at`;
+
+function toPayment(r: Record<string, unknown>): PaymentRow {
+  return {
+    chargeId: r.charge_id as string,
+    telegramId: Number(r.telegram_id),
+    username: (r.username as string | null) ?? null,
+    itemId: r.item_id as string,
+    stars: r.stars as number,
+    paidAt: r.paid_at as Date,
+    refundedAt: (r.refunded_at as Date | null) ?? null,
+  };
+}
+
+/** Payments of the user with this Telegram username (case-insensitive, with or without "@"), newest first. */
+export async function paymentsByUsername(db: Db, username: string, limit = 20): Promise<PaymentRow[]> {
+  const { rows } = await db.query(
+    `SELECT ${PAYMENT_COLUMNS} FROM cosmetic_payments p JOIN users u ON u.telegram_id = p.telegram_id
+     WHERE lower(u.username) = lower($1) ORDER BY p.paid_at DESC LIMIT $2`,
+    [username.replace(/^@/, ''), limit],
+  );
+  return rows.map(toPayment);
+}
+
+/** One payment by its charge id, locked for the rest of the transaction when `lock` is set. */
+export async function findPayment(db: Db, chargeId: string, lock = false): Promise<PaymentRow | null> {
+  const { rows } = await db.query(
+    `SELECT ${PAYMENT_COLUMNS} FROM cosmetic_payments p LEFT JOIN users u ON u.telegram_id = p.telegram_id
+     WHERE p.charge_id = $1 ${lock ? 'FOR UPDATE OF p' : ''}`,
+    [chargeId],
+  );
+  return rows[0] ? toPayment(rows[0]) : null;
+}
+
+export async function markRefunded(db: Db, chargeId: string): Promise<void> {
+  await db.query('UPDATE cosmetic_payments SET refunded_at = now() WHERE charge_id = $1', [chargeId]);
+}
+
+/** Takes an item away from a player, also off the slot it is worn in. */
+export async function revoke(db: Db, telegramId: number, itemId: string): Promise<void> {
+  await db.query('DELETE FROM user_equipment WHERE telegram_id = $1 AND item_id = $2', [telegramId, itemId]);
+  await db.query('DELETE FROM user_cosmetics WHERE telegram_id = $1 AND item_id = $2', [telegramId, itemId]);
+}

@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { Api } from 'grammy';
 import { AuthService } from './auth/service.js';
 import { createInviteSender } from './bot/invites.js';
+import { GameCatalog } from './games/catalog.js';
 import { CosmeticsService } from './cosmetics/service.js';
 import { InviteService } from './invites/service.js';
 import { createBot } from './bot/index.js';
@@ -62,6 +63,9 @@ const cosmetics = new CosmeticsService({
   pool,
   // Telegram Stars: the currency is XTR and there is no payment provider.
   createInvoice: (r) => api.createInvoiceLink(r.title, r.description, r.payload, '', 'XTR', [{ label: r.title, amount: r.stars }]),
+  refundStars: async (telegramId, chargeId) => {
+    await api.refundStarPayment(telegramId, chargeId);
+  },
   onNameplateChange: (userId, file) => hub.setNameplate(userId, file),
 });
 // A voted game is shown for a moment before its match begins (the clients play the reveal).
@@ -99,6 +103,7 @@ const app = await buildServer({
   matches: runner,
   invites,
   cosmetics,
+  catalog: new GameCatalog({ pool, games }),
   groupPhotos: createGroupPhotos({ pool, api, botToken: config.botToken, log: (message) => console.warn(message) }),
   publicDir: fileURLToPath(new URL('../dist/public/', import.meta.url)),
   logger: true,
@@ -133,9 +138,14 @@ bot.api
 // /stats is shown in the command menu of the admin's private chat only.
 if (config.adminTelegramId !== null) {
   bot.api
-    .setMyCommands([{ command: 'stats', description: 'Bot statistics' }], {
-      scope: { type: 'chat', chat_id: config.adminTelegramId },
-    })
+    .setMyCommands(
+      [
+        { command: 'stats', description: 'Bot statistics' },
+        { command: 'payments', description: 'Payments of a user: /payments @username' },
+        { command: 'refund', description: 'Refund a payment: /refund <charge_id>' },
+      ],
+      { scope: { type: 'chat', chat_id: config.adminTelegramId } },
+    )
     .catch((err) => console.error('setMyCommands (admin) failed:', err));
 }
 

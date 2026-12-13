@@ -7,11 +7,15 @@ import * as blackjack from './blackjack/blackjack.js';
 import * as ultimo from './ultimo/ultimo.js';
 import * as durak from './durak/durak.js';
 import * as mafia from './mafia/mafia.js';
+import * as liarsDice from './liars-dice/liars-dice.js';
+import * as telephone from './telephone/telephone.js';
 
 import './tictactoe/tictactoe.css';
 import './blackjack/blackjack.css';
 import './ultimo/ultimo.css';
 import './durak/durak.css';
 import './mafia/mafia.css';
+import './liars-dice/liars-dice.css';
+import './telephone/telephone.css';
 
-export const GAMES = { tictactoe, blackjack, ultimo, durak, 'durak-transfer': durak, mafia };
+export const GAMES = { tictactoe, blackjack, ultimo, durak, 'durak-transfer': durak, mafia, 'liars-dice': liarsDice, telephone };

@@ -1,4 +1,4 @@
-// The shell: three views and the floating tab bar.
+// The shell: the views and the floating tab bar.
 
 import shellHtml from '../templates/shell.html?raw';
 import { page, refs, reduceMotion, SPRING, EASE_OUT } from '../lib/dom.js';
@@ -10,15 +10,17 @@ import { state, ui, g, scrolls } from '../state.js';
 import { loadHub } from './profile.js';
 import { onReadyClick } from './lobby.js';
 import { renderStyle } from './style.js';
+import { showGames } from './games.js';
 import { onLanguage } from '../lib/relang.js';
 
 const makeShell = page(shellHtml);
 
-const TAB_ICONS = { profile: 'user-round', group: 'door-open', style: 'palette', settings: 'settings' };
+const TAB_ICONS = { profile: 'user-round', group: 'door-open', games: 'gamepad-2', style: 'palette', settings: 'settings' };
 
 function tabOrder() {
   const tabs = ['profile'];
   if (state.group) tabs.push('group');
+  tabs.push('games');
   if (state.owner) tabs.push('style');
   tabs.push('settings');
   return tabs;
@@ -27,7 +29,7 @@ function tabOrder() {
 export function buildShell(root) {
   const shell = makeShell();
   const r = refs(shell);
-  ui.views = { profile: r.profile, group: r.group, style: r.style, settings: r.settings };
+  ui.views = { profile: r.profile, group: r.group, games: r.games, style: r.style, settings: r.settings };
   ui.bar = r.bar;
   ui.button = r.ready;
   ui.tabs = r.tabs;
@@ -40,7 +42,10 @@ export function buildShell(root) {
 
 export function renderTabbar() {
   ui.tabs.replaceChildren(ui.indicator);
-  for (const name of tabOrder()) {
+  const order = tabOrder();
+  // The bar is as wide as its tabs need (see --tabs in floating.css), so no tab is squeezed.
+  ui.tabs.style.setProperty('--tabs', String(order.length));
+  for (const name of order) {
     const btn = make('tab');
     const r = refs(btn);
     btn.dataset.tab = name;
@@ -96,6 +101,7 @@ export function showTab(next, { silent = false } = {}) {
   if (!silent) haptic.select();
   if (next === 'profile') loadHub();
   if (next === 'style') renderStyle();
+  if (next === 'games') showGames();
 }
 
 /** The Ready bar floats above the tab bar, in the lobby only. */

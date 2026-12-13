@@ -175,6 +175,16 @@ payment provider):
 
 The bot must receive `pre_checkout_query` updates (`allowed_updates` in `src/index.ts`).
 
+Refunds are made by the owner (`ADMIN_ID`) in a private chat with the bot:
+
+- `/payments @username` lists the user's payments with their charge ids and refund status;
+- `/refund <charge_id>` returns the Stars (`refundStarPayment`), marks the payment refunded
+  (`cosmetic_payments.refunded_at`) and takes the item away. A payment can be refunded once.
+
+The Games tab reads `GET /api/games`: the `public` games with player limits, the turn limit and the average
+length of finished matches (shown once a game has at least 3; until then the client shows an estimate).
+Its texts are the `games.<id>.about` and `games.<id>.rules` locale keys, which every game needs.
+
 ## Games
 
 Every room plays blackjack for now (the `GAME_ID` constant in `src/index.ts`); game voting will replace it.

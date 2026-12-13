@@ -15,4 +15,17 @@ export const MSG = {
   inviteJoinButton: { ru: 'Присоединиться', en: 'Join' },
   stats: (s: { users: number; groups: number; activeGames: number }) =>
     `Users: ${s.users}\nGroups: ${s.groups}\nActive Games: ${s.activeGames}`,
+  payments: (username: string, rows: { chargeId: string; itemId: string; stars: number; paidAt: Date; refundedAt: Date | null }[]) =>
+    rows.length === 0
+      ? `No payments from @${username}.`
+      : [`Payments from @${username}:`, ...rows.map((r) => `${r.paidAt.toISOString().slice(0, 16).replace('T', ' ')} UTC · ${r.itemId} · ${r.stars} ⭐${r.refundedAt ? ' · refunded' : ''}\n${r.chargeId}`)].join('\n\n'),
+  paymentsUsage: 'Usage: /payments @username',
+  refundUsage: 'Usage: /refund <charge_id>',
+  refunded: (itemId: string, stars: number) => `Refunded ${stars} ⭐ for ${itemId}. The item was taken away.`,
+  refundErrors: {
+    unknown_payment: 'No payment with this charge id.',
+    already_refunded: 'This payment was already refunded.',
+    payments_unavailable: 'Refunds are unavailable.',
+  },
+  refundFailed: 'Telegram refused the refund. See the server log.',
 } as const;

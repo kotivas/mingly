@@ -10,7 +10,7 @@ const NOW = 1_700_000_000;
 const OWNER = 42;
 const PLATE = CATALOG[0]!;
 // The shipped catalogue has only a free item, so the paid flow is tried on a test item added to it.
-const PAID: Item = { id: 'test-paid', slot: 'nameplate', name: { ru: 'Платный', en: 'Paid' }, file: '/cosmetics/x.webp', price: 50 };
+const PAID: Item = { id: 'test-paid', slot: 'nameplate', name: { ru: 'Платный', en: 'Paid' }, file: '/cosmetics/x.webp', preview: '/cosmetics/x-p.webp', price: 50 };
 const pay = (from: number, over: Partial<{ invoice_payload: string; currency: string; total_amount: number }> = {}) => ({
   invoice_payload: `cos1:${from}:${PAID.id}`,
   currency: 'XTR',
@@ -110,5 +110,58 @@ describe.skipIf(!TEST_DATABASE_URL)('cosmetics (postgres)', () => {
     const owned = await db.pool.query('SELECT price FROM user_cosmetics WHERE item_id = $1', [PAID.id]);
     expect(owned.rows).toEqual([{ price: PAID.price }]);
     await expect(shop.completePayment(OWNER, { ...pay(OWNER, { total_amount: 1 }), telegram_payment_charge_id: 'bad' })).rejects.toThrow();
+  });
+
+  describe('payments and refunds', () => {
+    const refunds: [number, string][] = [];
+    let refunding: CosmeticsService;
+    const paid = async (id: number, charge: string) => {
+      await db.pool.query(
+        `INSERT INTO users (telegram_id, first_name, username) VALUES ($1, 'T', $2) ON CONFLICT (telegram_id) DO UPDATE SET username = EXCLUDED.username`,
+        [id, `User_${id}`],
+      );
+      await shop.completePayment(id, { ...pay(id), telegram_payment_charge_id: charge });
+    };
+    beforeEach(() => {
+      refunds.length = 0;
+      refunding = new CosmeticsService({
+        pool: db.pool,
+        refundStars: async (id, charge) => {
+          refunds.push([id, charge]);
+        },
+      });
+    });
+
+    it('lists the payments of a user by username, with or without @ and in any case', async () => {
+      await paid(OWNER, 'c-a');
+      await paid(7, 'c-b');
+      const rows = await shop.payments('@user_42');
+      expect(rows.map((r) => r.chargeId)).toEqual(['c-a']);
+      expect(rows[0]).toMatchObject({ telegramId: OWNER, username: `User_${OWNER}`, itemId: PAID.id, stars: PAID.price, refundedAt: null });
+      expect(await shop.payments('USER_7')).toHaveLength(1);
+      expect(await shop.payments('nobody')).toEqual([]);
+    });
+
+    it('a refund returns the Stars, takes the item away and works once', async () => {
+      await paid(OWNER, 'c-1');
+      await shop.equip(OWNER, 'nameplate', PAID.id);
+      const done = await refunding.refund('c-1');
+      expect(done).toMatchObject({ chargeId: 'c-1', itemId: PAID.id });
+      expect(refunds).toEqual([[OWNER, 'c-1']]);
+      expect((await shop.view(OWNER)).items.find((i) => i.id === PAID.id)).toMatchObject({ owned: false, equipped: false });
+      expect((await shop.payments(`User_${OWNER}`))[0]?.refundedAt).not.toBeNull();
+      expect(await codeOf(refunding.refund('c-1'))).toBe('already_refunded');
+      expect(refunds).toHaveLength(1);
+    });
+
+    it('refuses an unknown charge, and does not change anything when Telegram refuses', async () => {
+      expect(await codeOf(refunding.refund('nope'))).toBe('unknown_payment');
+      expect(await codeOf(shop.refund('nope'))).toBe('payments_unavailable');
+      await paid(OWNER, 'c-2');
+      const failing = new CosmeticsService({ pool: db.pool, refundStars: async () => Promise.reject(new Error('telegram says no')) });
+      await expect(failing.refund('c-2')).rejects.toThrow('telegram says no');
+      expect((await shop.view(OWNER)).items.find((i) => i.id === PAID.id)?.owned).toBe(true);
+      expect((await shop.payments(`User_${OWNER}`))[0]?.refundedAt).toBeNull();
+    });
   });
 });

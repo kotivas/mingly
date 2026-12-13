@@ -44,4 +44,4 @@ export const photos = new Map();
 export const ui = {};
 /** Elements of the open group's room (lobby, vote and match screens). */
 export const g = {};
-export const scrolls = { profile: 0, group: 0, style: 0, settings: 0 };
+export const scrolls = { profile: 0, group: 0, games: 0, style: 0, settings: 0 };

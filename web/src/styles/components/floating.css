@@ -30,7 +30,8 @@
   left: 50%;
   z-index: 10;
   display: flex;
-  width: min(calc(100% - 24px), 260px);
+  /* 84px per tab (what three tabs need in 260px), as wide as the screen allows. */
+  width: min(calc(100% - 24px), calc(var(--tabs, 3) * 84px + 8px));
   padding: 4px;
   /* border: 0.1px solid var(--glass-line); */
   border-radius: 32px;
@@ -90,6 +91,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* When even the whole screen is not enough (five tabs on a narrow phone), the labels get smaller. */
+@media (max-width: 460px) {
+  .tabbar:has(.tab:nth-child(6)) .tab {
+    padding-inline: 2px;
+    font-size: 11px;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {

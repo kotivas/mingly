@@ -1,0 +1,74 @@
+/* Games tab ---------------------------------------------------------- */
+
+/* A square picture per game (public/games/icons/<game id>.png); the vote screen has the same rules. */
+.game-icon {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--fill);
+  overflow: hidden;
+}
+
+.game-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.games-list > li {
+  cursor: pointer;
+}
+
+.game-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: auto;
+  min-height: 0;
+  padding: 4px 8px 4px 0;
+  background: none;
+  color: var(--accent-text);
+  font-size: 16px;
+}
+
+.game-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 14px;
+  text-align: center;
+}
+
+.game-hero h1 {
+  margin: 0;
+}
+
+.game-icon.big {
+  width: 88px;
+  height: 88px;
+  border-radius: 22px;
+}
+
+.game-about {
+  margin: 0 0 16px;
+  text-align: center;
+  color: var(--ink-2, inherit);
+  line-height: 1.4;
+}
+
+.game-facts {
+  margin-bottom: 8px;
+}
+
+.game-rules {
+  margin: 0;
+  padding: 0 0 0 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  line-height: 1.4;
+}

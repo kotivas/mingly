@@ -1,0 +1,68 @@
+<!-- Telephone. telephone.js clones and fills these templates. -->
+
+<template id="root"><div class="tp-root"></div></template>
+
+<template id="head">
+  <div class="tp-head">
+    <div class="tp-step" data-ref="step"></div>
+    <div class="tp-count" data-ref="count"></div>
+    <div class="tp-task" data-ref="task"></div>
+  </div>
+</template>
+
+<template id="prompt">
+  <div class="tp-prompt">
+    <div data-ref="body"></div>
+  </div>
+</template>
+
+<template id="text-box">
+  <div class="tp-compose">
+    <input type="text" class="tp-input" data-ref="input" autocomplete="off" />
+    <button type="button" data-ref="send" data-i18n="tp.send"></button>
+  </div>
+</template>
+
+<template id="pad">
+  <div class="tp-compose">
+    <div class="tp-canvas-wrap" data-ref="wrap"><canvas class="tp-canvas" width="256" height="256" data-ref="canvas"></canvas></div>
+    <div class="tp-tools">
+      <div class="tp-colors" data-ref="colors"></div>
+      <div class="tp-size">
+        <span class="tp-size-dot" data-ref="dot"></span>
+        <input type="range" class="tp-slider" data-ref="size" min="0" max="15" step="1" value="4" data-i18n-label="tp.brush" />
+      </div>
+    </div>
+    <div class="tp-tools">
+      <button type="button" class="tint" data-ref="undo" data-i18n="tp.undo"></button>
+      <button type="button" class="tint" data-ref="clear" data-i18n="tp.clear"></button>
+      <button type="button" data-ref="send" data-i18n="tp.send"></button>
+    </div>
+  </div>
+</template>
+
+<template id="swatch"><button type="button" class="tp-swatch"></button></template>
+
+<template id="waiting"><div class="tp-waiting"></div></template>
+<template id="chip"><span class="tp-chip"></span></template>
+
+<template id="chain">
+  <section class="tp-chain">
+    <h3 class="tp-chain-title" data-ref="title"></h3>
+    <div class="tp-entries" data-ref="entries"></div>
+  </section>
+</template>
+<template id="entry">
+  <div class="tp-entry">
+    <div class="tp-entry-meta">
+      <span class="tp-entry-by" data-ref="by"></span>
+      <button type="button" class="tp-vote" data-ref="vote"></button>
+    </div>
+    <div data-ref="body"></div>
+  </div>
+</template>
+<template id="actions"><div class="tp-actions"></div></template>
+<template id="show-all"><button type="button" class="tint"></button></template>
+<template id="skip"><button type="button" class="tint tp-skip"></button></template>
+<template id="phrase"><div class="tp-phrase"></div></template>
+<template id="canvas-ro"><canvas class="tp-canvas ro" width="256" height="256"></canvas></template>

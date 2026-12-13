@@ -1,0 +1,30 @@
+<!-- Games tab. screens/games.js fills it in. -->
+<template id="list">
+  <div class="screen">
+    <header class="head">
+      <h1 data-i18n="games.title"></h1>
+    </header>
+    <ul class="list games-list" data-ref="list"></ul>
+  </div>
+</template>
+
+<template id="detail">
+  <div class="screen game-info">
+    <button type="button" class="game-back" data-ref="back"><span data-ref="backLabel"></span></button>
+    <header class="game-hero">
+      <span class="game-icon big"><img alt="" data-ref="img" /></span>
+      <h1 data-ref="name"></h1>
+    </header>
+    <p class="game-about" data-ref="about"></p>
+    <ul class="list game-facts" data-ref="facts"></ul>
+    <h2 class="sect" data-i18n="games.rules"></h2>
+    <ol class="game-rules" data-ref="rules"></ol>
+  </div>
+</template>
+
+<template id="fact">
+  <li>
+    <div class="row-main"><div class="row-title" data-ref="label"></div></div>
+    <div class="row-end" data-ref="value"></div>
+  </li>
+</template>

@@ -1,3 +1,4 @@
+import { CosmeticsError } from '../cosmetics/service.js';
 import { Bot, InlineKeyboard, type Context } from 'grammy';
 import type { UserFromGetMe } from 'grammy/types';
 import type pg from 'pg';
@@ -24,7 +25,7 @@ export interface BotDeps {
   /** Number of matches running right now. */
   activeGames?: () => number;
   /** Confirms and records Telegram Stars payments for cosmetics; without it every payment is refused. */
-  cosmetics?: Pick<CosmeticsService, 'checkout' | 'completePayment'>;
+  cosmetics?: Pick<CosmeticsService, 'checkout' | 'completePayment' | 'payments' | 'refund'>;
   /** Pre-filled bot info; skips the getMe call on startup (used in tests). */
   botInfo?: UserFromGetMe;
 }
@@ -128,6 +129,40 @@ export function createBot(deps: BotDeps): Bot {
     if (deps.adminTelegramId == null || ctx.from?.id !== deps.adminTelegramId) return;
     const [users, groups] = await Promise.all([countUsers(deps.pool), countGroups(deps.pool)]);
     await ctx.reply(MSG.stats({ users, groups, activeGames: deps.activeGames?.() ?? 0 }));
+  });
+
+  // Owner-only payment tools, private chat only. /payments lists a user's payments with their charge ids,
+  // /refund returns the Stars of one payment and takes the item away.
+  const isOwnerChat = (ctx: { chat: { type: string }; from?: { id: number } }): boolean =>
+    ctx.chat.type === 'private' && deps.adminTelegramId != null && ctx.from?.id === deps.adminTelegramId;
+
+  bot.command('payments', async (ctx) => {
+    if (!isOwnerChat(ctx) || !deps.cosmetics) return;
+    const username = ctx.match.trim().replace(/^@/, '');
+    if (!/^[A-Za-z0-9_]{3,32}$/.test(username)) {
+      await ctx.reply(MSG.paymentsUsage);
+      return;
+    }
+    await ctx.reply(MSG.payments(username, await deps.cosmetics.payments(username)));
+  });
+
+  bot.command('refund', async (ctx) => {
+    if (!isOwnerChat(ctx) || !deps.cosmetics) return;
+    const chargeId = ctx.match.trim();
+    if (!chargeId || /\s/.test(chargeId)) {
+      await ctx.reply(MSG.refundUsage);
+      return;
+    }
+    try {
+      const done = await deps.cosmetics.refund(chargeId);
+      await ctx.reply(MSG.refunded(done.itemId, done.stars));
+    } catch (err) {
+      if (err instanceof CosmeticsError) await ctx.reply(MSG.refundErrors[err.code as keyof typeof MSG.refundErrors] ?? MSG.refundFailed);
+      else {
+        console.error('Refund failed', chargeId, err);
+        await ctx.reply(MSG.refundFailed);
+      }
+    }
   });
 
   // Group upgraded to a supergroup: the chat id changes, keep the room.

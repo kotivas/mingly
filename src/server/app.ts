@@ -6,6 +6,7 @@ import { AuthError, type AuthService } from '../auth/service.js';
 import type { LobbyHub } from '../lobby/hub.js';
 import type { MatchPort } from '../match/runner.js';
 import { CosmeticsError, type CosmeticsService } from '../cosmetics/service.js';
+import type { GameCatalog } from '../games/catalog.js';
 import { InviteError, type InviteService } from '../invites/service.js';
 import { RateLimiter, type RateLimitRule } from './rateLimit.js';
 import { registerCosmeticsRoutes } from './cosmeticsRoutes.js';
@@ -35,6 +36,8 @@ export interface ServerDeps {
   invites?: InviteService;
   /** The shop of cosmetics (platform owner only for now); without it the /api/cosmetics routes do not exist. */
   cosmetics?: CosmeticsService;
+  /** The Games tab's list; without it /api/games does not exist. */
+  catalog?: GameCatalog;
   publicDir: string;
   logger?: boolean;
   /**
@@ -158,6 +161,14 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
     const claims = claimsOf(req);
     return { players: await deps.auth.leaderboard(claims) };
   });
+
+  if (deps.catalog) {
+    const catalog = deps.catalog;
+    app.get('/api/games', { onRequest: limit('me') }, async (req) => {
+      claimsOf(req);
+      return { games: await catalog.list() };
+    });
+  }
 
   if (deps.invites) {
     const invites = deps.invites;
