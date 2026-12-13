@@ -201,7 +201,7 @@ export const liarsDice: GameModule<State, Action, View> = {
     ratingWeight: 0.7,
     turnTimeoutMs: TURN_TIMEOUT_MS,
     hasHiddenInfo: true,
-    availability: 'test',
+    availability: 'public',
   },
 
   init(players, ctx) {

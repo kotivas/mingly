@@ -236,7 +236,7 @@ export const telephone: GameModule<State, Action, View> = {
     ratingWeight: 0.2,
     turnTimeoutMs: DRAW_MS,
     hasHiddenInfo: true,
-    availability: 'test',
+    availability: 'public',
   },
 
   init(players, ctx) {
