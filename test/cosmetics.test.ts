@@ -10,7 +10,8 @@ const NOW = 1_700_000_000;
 const OWNER = 42;
 const PLATE = CATALOG[0]!;
 // The shipped catalogue has only a free item, so the paid flow is tried on a test item added to it.
-const PAID: Item = { id: 'test-paid', slot: 'nameplate', name: { ru: 'Платный', en: 'Paid' }, file: '/cosmetics/x.webp', preview: '/cosmetics/x-p.webp', price: 50 };
+// It is a copy of a real item, so the test does not depend on which picture fields an item has.
+const PAID: Item = { ...PLATE, id: 'test-paid', name: { ru: 'Платный', en: 'Paid' }, price: 50 };
 const pay = (from: number, over: Partial<{ invoice_payload: string; currency: string; total_amount: number }> = {}) => ({
   invoice_payload: `cos1:${from}:${PAID.id}`,
   currency: 'XTR',
