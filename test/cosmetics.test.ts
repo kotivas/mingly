@@ -59,6 +59,7 @@ describe.skipIf(!TEST_DATABASE_URL)('cosmetics (postgres)', () => {
   const init = (id: number) => buildInitData({ authDate: NOW, user: { id, first_name: 'T' } });
 
   it('only the owner gets into the shop', async () => {
+    expect(auth.requireUser(init(7))).toBe(7);
     expect(auth.requireOwner(init(OWNER))).toBe(OWNER);
     expect(() => auth.requireOwner(init(7))).toThrow(AuthError);
   });

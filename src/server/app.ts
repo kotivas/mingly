@@ -164,10 +164,25 @@ export async function buildServer(deps: ServerDeps): Promise<FastifyInstance> {
 
   if (deps.catalog) {
     const catalog = deps.catalog;
-    app.get('/api/games', { onRequest: limit('me') }, async (req) => {
-      claimsOf(req);
-      return { games: await catalog.list() };
-    });
+    // Like /api/hub it takes initData, not a session: the Games tab is open before any group is chosen.
+    app.post<{ Body: { initData: string } }>(
+      '/api/games',
+      {
+        onRequest: limit('hub'),
+        schema: {
+          body: {
+            type: 'object',
+            required: ['initData'],
+            additionalProperties: false,
+            properties: { initData: { type: 'string', minLength: 1, maxLength: 8192 } },
+          },
+        },
+      },
+      async (req) => {
+        deps.auth.requireUser(req.body.initData);
+        return { games: await catalog.list() };
+      },
+    );
   }
 
   if (deps.invites) {

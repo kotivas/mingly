@@ -5,7 +5,8 @@
 import gamesHtml from '../templates/games.html?raw';
 import { parts, refs, enter } from '../lib/dom.js';
 import { makeRow, makeTappable, stateBox } from '../lib/components.js';
-import { getAuthed } from '../lib/api.js';
+import { postJson } from '../lib/api.js';
+import { telegram } from '../lib/telegram.js';
 import { t } from '../lib/i18n.js';
 import { icon } from '../lib/icons.js';
 import * as haptic from '../lib/haptics.js';
@@ -110,9 +111,9 @@ async function load() {
   view.loading = true;
   view.failed = false;
   paint();
-  const res = await getAuthed('/api/games');
+  const res = await postJson('/api/games', { initData: telegram().initData });
   view.loading = false;
-  if (res?.games) view.games = res.games;
+  if (res.body?.games) view.games = res.body.games;
   else view.failed = true;
   paint();
 }

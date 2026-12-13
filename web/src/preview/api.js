@@ -81,7 +81,7 @@ function route(method, path, body, headers) {
   const token = String(headers?.get?.('authorization') ?? headers?.authorization ?? '').replace('Bearer ', '');
   if (!token.startsWith(TOKEN)) return null;
   const group = groupById(token.slice(TOKEN.length));
-  if (method === 'GET' && path === '/api/games') {
+  if (method === 'POST' && path === '/api/games') {
     return {
       games: GAMES.filter((g) => g.id !== 'tictactoe').map((g, i) => ({
         id: g.id,

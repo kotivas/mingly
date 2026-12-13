@@ -211,6 +211,11 @@ export class AuthService {
   }
 
   /** The Telegram id of the platform owner behind valid initData; anybody else gets `forbidden`. */
+  /** The Telegram id behind valid initData; for calls that need a Telegram user but no group (so no session). */
+  requireUser(rawInitData: string): number {
+    return this.readInit(rawInitData).user.id;
+  }
+
   requireOwner(rawInitData: string): number {
     const id = this.readInit(rawInitData).user.id;
     if (this.deps.ownerTelegramId == null || id !== this.deps.ownerTelegramId) throw new AuthError('forbidden');
